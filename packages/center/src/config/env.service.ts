@@ -17,6 +17,10 @@ export const env = {
   get databaseUrl() {
     return read('DATABASE_URL') ?? read('SUPABASE_DB_URL');
   },
+  /** Running as a Supabase Edge Function, which always has `SUPABASE_URL`. */
+  get edgeFunction() {
+    return !!read('SUPABASE_URL');
+  },
   get databaseSsl() {
     return read('DATABASE_SSL') === 'true';
   },
