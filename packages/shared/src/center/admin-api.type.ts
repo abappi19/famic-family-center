@@ -37,7 +37,6 @@ export type CenterSettings = {
   attachments: boolean;
   maxUploadBytes: number;
   retentionDays: number;
-  pushGateway: boolean;
   allowedOrigins: string[];
   gifs: boolean;
   linkPreviews: boolean;
@@ -50,7 +49,6 @@ export type AdminHealth = {
   migrated: boolean;
   realtime: boolean | null;
   storage: boolean | null;
-  pushGateway: boolean | null;
   registryMatches: boolean | null;
   clockSkewMs: number | null;
   cronLastRunAt: number | null;
@@ -73,9 +71,6 @@ export type AdminUsage = {
 /** `GET /audit` */
 export type AdminAuditEntry = { id: string; at: number; action: string; detail: string | null };
 export type AdminAuditResponse = { entries: AdminAuditEntry[] };
-
-/** `POST /gateway/register`: the center registers itself with famic-api; the body is empty. */
-export type AdminGatewayRegisterResponse = { registered: boolean };
 
 /** `POST /families` creates a family and returns the owner's invite. */
 export type AdminCreateFamilyRequest = { name: string; setupToken?: string };

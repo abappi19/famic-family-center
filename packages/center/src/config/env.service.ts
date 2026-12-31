@@ -90,10 +90,6 @@ export const env = {
   get cronSecret() {
     return read('FAMIC_CRON_SECRET');
   },
-  /** famic-api's push gateway, for centers that push through it. */
-  get gatewayUrl() {
-    return read('FAMIC_GATEWAY_URL') ?? 'https://famic-api.axonpack.dev';
-  },
   /** The one-time token the deploy CLI generated for `POST /admin/api/v1/setup` and `claim`. */
   get setupToken() {
     return read('FAMIC_SETUP_TOKEN');

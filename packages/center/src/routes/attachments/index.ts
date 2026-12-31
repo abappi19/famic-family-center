@@ -1,7 +1,7 @@
 import { Elysia } from 'elysia';
 
 import { authMiddleware, requireDevice } from '../../middlewares/auth.middleware';
-import { readUpload, storeAttachment } from '../../services/attachment.service';
+import { storeUpload } from '../../services/attachment.service';
 import { attachmentRoute } from './[id].route';
 import { uploadAttachmentQuery } from '../../schemas/attachment.schema';
 
@@ -15,8 +15,7 @@ export const attachmentRoutes = new Elysia({ prefix: '/attachments' })
     '/',
     async ({ user, deviceId, query, request }) => {
       requireDevice(deviceId);
-      const bytes = await readUpload(request);
-      return { attachment: await storeAttachment(user.id, query.to.split(','), bytes) };
+      return { attachment: await storeUpload(user.id, query.to.split(','), request) };
     },
     { parse: 'none', query: uploadAttachmentQuery },
   )

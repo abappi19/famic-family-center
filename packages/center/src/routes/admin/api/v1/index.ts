@@ -6,7 +6,6 @@ import type { CenterEndpoints } from '../../../../services/descriptor.service';
 import { auditRoute } from './audit.route';
 import { claimRoute } from './claim.route';
 import { familiesRoute } from './families.route';
-import { gatewayRoutes } from './gateway';
 import { healthRoute } from './health.route';
 import { metaRoute } from './meta.route';
 import { sessionRoute } from './session.route';
@@ -38,5 +37,4 @@ export const adminRoutes = (endpoints: CenterEndpoints) =>
     .use(settingsRoute)
     .use(healthRoute)
     .use(usageRoute)
-    .use(auditRoute)
-    .use(gatewayRoutes(endpoints));
+    .use(auditRoute);

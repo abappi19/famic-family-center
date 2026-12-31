@@ -21,7 +21,6 @@ import {
   createOperatorSession,
 } from '@famic/center/services/admin/operator.service';
 import { adminFamilyInvite } from '@famic/center/services/admin/owner-invite.service';
-import { registerWithControl } from '@famic/center/services/admin/registry.service';
 import { loadSettings, updateSettings } from '@famic/center/services/center-settings.service';
 import { runCenterSetup } from '@famic/center/services/center-setup.service';
 import type { CenterEndpoints } from '@famic/center/services/descriptor.service';
@@ -115,16 +114,6 @@ export const adminRoutes = (endpoints: CenterEndpoints) => [
   admin({ method: 'GET', path: '/health', handle: () => adminHealth() }),
   admin({ method: 'GET', path: '/usage', handle: () => adminUsage() }),
   admin({ method: 'GET', path: '/audit', handle: () => listAudit() }),
-  admin({
-    method: 'POST',
-    path: '/gateway/register',
-    handle: async () => {
-      await registerWithControl(endpoints);
-      await updateSettings({ pushGateway: true });
-      await audit('gateway.register');
-      return { registered: true };
-    },
-  }),
   admin({
     method: 'POST',
     path: '/families',

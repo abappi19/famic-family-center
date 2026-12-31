@@ -26,7 +26,6 @@ export const DEFAULT_SETTINGS: CenterSettings = {
   attachments: true,
   maxUploadBytes: MAX_ATTACHMENT_BYTES + ATTACHMENT_OVERHEAD,
   retentionDays: DEFAULT_RETENTION_DAYS,
-  pushGateway: false,
   allowedOrigins: [WEB_ORIGIN],
   gifs: true,
   linkPreviews: true,

@@ -34,7 +34,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## The descriptor
 
 - [x] A signed descriptor at `/.well-known/famic-center` (also `/famic-center`, for hosts that can't serve a dot path) with the center id, public key, API and realtime addresses ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
-- [x] Capabilities listed in it: `push:gateway`, `calls:turn`, `attachments`, `gifs`, `linkPreviews`, `directory`, `envelopes:ack` ([center notes](../packages/center/notes/center.md#the-descriptor))
+- [x] Capabilities listed in it: `calls:turn`, `attachments`, `gifs`, `linkPreviews`, `directory`, `envelopes:ack` ([center notes](../packages/center/notes/center.md#the-descriptor))
 - [x] Sign-up mode (`open` or `invite`), single or multi family, the minimum client version, the protocol range and the upload limit ([center notes](../packages/center/notes/center.md#the-descriptor))
 - [x] The Google client IDs it accepts, left out when Google sign-in is off ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] The Supabase region, which devices send as `x-region` so each function runs next to the database ([deploy guide](../apps/family-center/docs/deploy.md), [ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
@@ -79,7 +79,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## Messages, live updates and push
 
 - [x] Encrypted envelopes: send, fetch, count and acknowledge. The center can't read them ([ARCHITECTURE](../ARCHITECTURE.md#what-a-family-center-is))
-- [x] Attachments encrypted by the sender, within the upload cap; downloads stream from disk on a server, and a cap on uploads in flight answers 503 past it ([center notes](../packages/center/notes/center.md))
+- [x] Attachments encrypted by the sender, within the upload cap; uploads are written to disk as they arrive and downloads stream from disk on a server, and a cap on uploads in flight answers 503 past it ([center notes](../packages/center/notes/center.md))
 - [x] A realtime token (valid for an hour) and channel; realtime only nudges a device to fetch ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
 - [x] `POST /envelopes/pull { ack }` acknowledges and returns the next page in one request, and `POST /envelopes` takes an `ack` list, so a delivered receipt carries the ack ([center notes](../packages/center/notes/center.md#speed-on-supabase))
 - [x] `GET /calls/ice-servers` gives a member the ICE servers for a call: Cloudflare's public STUN, plus a 12-hour TURN login when the center runs coturn ([center notes](../packages/center/notes/center.md))
@@ -117,8 +117,8 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 ## Admin
 
-- [x] An admin API: meta, setup, claim, operator session, settings, health, usage, audit, families and gateway registration ([center notes](../packages/center/notes/center.md))
-- [x] Settings: name, icon, accent, sign-up mode, who creates families, attachments, upload cap, push gateway, allowed browser origins, GIFs, link previews ([center notes](../packages/center/notes/center.md))
+- [x] An admin API: meta, setup, claim, operator session, settings, health, usage, audit, families ([center notes](../packages/center/notes/center.md))
+- [x] Settings: name, icon, accent, sign-up mode, who creates families, attachments, upload cap, allowed browser origins, GIFs, link previews ([center notes](../packages/center/notes/center.md))
 - [x] Admin writes need the `X-Famic-Admin: 1` header, so only the panel's origins can make them ([center notes](../packages/center/notes/center.md))
 - [ ] Planned: admin by role on the member's session, then the operator token goes ([center notes](../packages/center/notes/center.md))
 

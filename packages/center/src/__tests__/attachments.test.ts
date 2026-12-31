@@ -1,9 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { setDrivers } from '../drivers';
 import { localFiles } from '../drivers/files/local-files.driver';
@@ -172,6 +172,33 @@ describe('attachments', () => {
     } as RequestInit);
     await expect(readUpload(streamed)).rejects.toMatchObject({ status: 413 });
     expect(pulled).toBeLessThan(MAX_UPLOAD_BYTES / (1024 * 1024) + 3);
+  });
+
+  it('writes an upload to disk as it arrives and drops one that runs past the cap', async () => {
+    const { ana, bobDevice } = await setup();
+    const put = vi.spyOn(localFiles, 'put');
+    const stream = vi.spyOn(localFiles, 'putStream');
+    const sent = await upload(ana.token, [bobDevice.id], blob());
+    expect(sent.status).toBe(200);
+    expect(stream).toHaveBeenCalledOnce();
+    expect(put).not.toHaveBeenCalled();
+    expect(existsSync(join(dir, sent.body.attachment.id))).toBe(true);
+
+    const before = readdirSync(dir);
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.enqueue(new Uint8Array(1024 * 1024)),
+    });
+    const response = await app.handle(
+      new Request(`http://famic.test/attachments?to=${bobDevice.id}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${ana.token}` },
+        body: endless,
+        duplex: 'half',
+      } as RequestInit),
+    );
+    expect(response.status).toBe(413);
+    expect(readdirSync(dir)).toEqual(before);
+    vi.restoreAllMocks();
   });
 
   it('refuses large bodies on every other route', async () => {

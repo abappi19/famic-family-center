@@ -26,7 +26,10 @@ centers), the web console,
 - [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
       to an email), the owner handover, relationships, family devices, and a sync feed
 - [x] Attachments: encrypted uploads and downloads, within the center's upload cap. A files driver
-      with `open` (local files) streams a download from disk instead of reading it whole
+      with `open` (local files) streams a download from disk instead of reading it whole, and one
+      with `putStream` (local files) writes an upload to disk as it arrives, counting bytes against
+      the cap and dropping the file past it; an upload no longer peaks at about twice its size in
+      memory (52 MB measured: 111 MB growth before, 27 MB after). Supabase Storage still reads it whole
 - [x] `FAMIC_UPLOADS=off` turns attachments off and `FAMIC_UPLOAD_CAP=<MB>` lowers the upload cap (it can't raise the owner's setting); the lite install sets both from the wizard's answers
 - [x] `maxUploadsInFlight` (a runtime option, 2 on lite): past it an upload gets 503 with
       `retry-after: 5`, so a small server never holds more than that many in memory
@@ -40,7 +43,7 @@ centers), the web console,
 - [x] Push without Firebase: each device registers its push gateway and a sealed handle, and the
       center asks that gateway to wake it, with no text; a dead handle is dropped
 - [x] Admin API: setup, claim, operator session, settings, health, usage, audit, meta, the owner
-      invite and gateway registration
+      invite
 - [x] Expenses and todos routes (kept; the phones now hold these and share them as encrypted
       list-ops)
 - [x] Rate limits counted in Postgres on every host, with lockouts for sign-in, invite and
@@ -81,7 +84,8 @@ The gateway sends a data-only push, and the app pulls and shows the notification
 `GET /.well-known/famic-center` (and `/famic-center`, for a host whose function names can't start
 with a dot) returns one signed document. The signature is Ed25519 over its canonical JSON.
 
-- `capabilities` lists what the owner has on: `push:gateway`, `attachments`, `gifs` (a key is set)
+- `push:gateway` is still a valid capability in the type so an older center or app parses, but this center no longer sends it.
+- `capabilities` lists what the owner has on: `attachments`, `gifs` (a key is set)
   and `linkPreviews`, plus `calls:turn` when the center runs coturn. `directory` and
   `envelopes:ack` say the center has the combined calls below; an app uses them only then.
 - `signup` (`open` or `invite`), `families` (`single` or `multi`), `protocol` (`min` and `max`),
