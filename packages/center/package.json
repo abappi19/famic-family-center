@@ -1,0 +1,36 @@
+{
+  "name": "@famic/center",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "src/center.ts",
+  "types": "src/center.ts",
+  "exports": {
+    ".": "./src/center.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@elysiajs/cors": "^1.2.0",
+    "@famic/crypto": "workspace:*",
+    "@famic/shared": "workspace:*",
+    "@sinclair/typebox": "^0.34.0",
+    "drizzle-orm": "^0.45.2",
+    "elysia": "^1.2.25",
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "@famic/tsconfig": "workspace:*",
+    "@types/bun": "^1.1.14",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,70 @@
+import { randomInt } from 'node:crypto';
+import { and, eq, gt } from 'drizzle-orm';
+
+import { db } from '../db/client';
+import { familyInvites } from '../db/schema';
+import { status } from '../utils/http-error.util';
+
+// No 0/O, 1/I/L: the code is read aloud and typed by hand.
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const CODE_LENGTH = 10;
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function newInviteCode(): string {
+  return Array.from({ length: CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+}
+
+export async function createInvite(familyId: string, createdBy: string) {
+  const [invite] = await db
+    .insert(familyInvites)
+    .values({
+      code: newInviteCode(),
+      familyId,
+      createdBy,
+      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+    })
+    .returning();
+  return invite!;
+}
+
+/** Codes are stored uppercase and accepted in any case, with spaces and dashes ignored. */
+export function normaliseCode(code: string) {
+  return code.replace(/[\s-]/g, '').toUpperCase();
+}
+
+export async function findLiveInvite(code: string) {
+  const [invite] = await db
+    .select()
+    .from(familyInvites)
+    .where(
+      and(eq(familyInvites.code, normaliseCode(code)), gt(familyInvites.expiresAt, new Date())),
+    )
+    .limit(1);
+  if (!invite) throw status(404, { error: 'This invite has expired or does not exist' });
+  return invite;
+}
+
+export async function listInvites(familyId: string) {
+  return db
+    .select()
+    .from(familyInvites)
+    .where(and(eq(familyInvites.familyId, familyId), gt(familyInvites.expiresAt, new Date())));
+}
+
+export async function revokeInvite(familyId: string, code: string) {
+  await db
+    .delete(familyInvites)
+    .where(and(eq(familyInvites.familyId, familyId), eq(familyInvites.code, normaliseCode(code))));
+}
+
+/** Single use: the delete is the claim, so two people racing for one code cannot both get in. */
+export async function consumeInvite(code: string) {
+  const [invite] = await db
+    .delete(familyInvites)
+    .where(
+      and(eq(familyInvites.code, normaliseCode(code)), gt(familyInvites.expiresAt, new Date())),
+    )
+    .returning();
+  if (!invite) throw status(404, { error: 'This invite has expired or does not exist' });
+  return invite;
+}

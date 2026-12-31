@@ -1,0 +1,25 @@
+{
+  "name": "ffc-cli",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Sets up a Famic family center on your Supabase project or your own server.",
+  "type": "module",
+  "scripts": {
+    "ffc": "bun src/cli.ts",
+    "bundle": "bun build src/cli.ts --target bun --outfile dist/ffc.js",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@famic/tsconfig": "workspace:*",
+    "@types/qrcode": "^1.5.6",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

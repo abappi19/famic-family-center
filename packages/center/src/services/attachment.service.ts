@@ -1,0 +1,138 @@
+import {
+  ATTACHMENT_OVERHEAD,
+  MAX_ATTACHMENT_BYTES,
+  maxBytesOf,
+  tooLargeMessage,
+} from '@famic/crypto';
+import { and, eq, isNull, sum } from 'drizzle-orm';
+
+import { db } from '../db/client';
+import { drivers } from '../drivers';
+import { attachmentRecipients, attachments } from '../db/schema';
+import { requireAttachments, settingsNow } from './center-settings.service';
+import { requireFamilyDevices } from './family-access.service';
+import { mediaRulesOf } from './media-rules.service';
+import { lockUser } from './user-lock.service';
+import { status } from '../utils/http-error.util';
+
+export const MAX_UPLOAD_BYTES = MAX_ATTACHMENT_BYTES + ATTACHMENT_OVERHEAD;
+
+/** Waiting, not yet collected by every device. Stops one account from filling the disk. */
+export const MAX_PENDING_BYTES_PER_USER = 500 * 1024 * 1024;
+
+const SIGNED_URL_SECONDS = 60;
+
+export const ATTACHMENT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+// The id is a validated uuid, so it can't climb out of the folder.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Stores an encrypted file for the listed devices. The server can't open it: the key is in the E2E message. */
+export async function storeAttachment(
+  uploaderUserId: string,
+  recipientDeviceIds: string[],
+  bytes: Uint8Array,
+) {
+  requireAttachments();
+  if (bytes.length <= ATTACHMENT_OVERHEAD) throw status(400, { error: 'That file is empty' });
+  // The family's own limit, if an admin set one lower than the app's cap.
+  const rules = await mediaRulesOf(uploaderUserId);
+  const cap = Math.min(maxBytesOf(rules) + ATTACHMENT_OVERHEAD, settingsNow().maxUploadBytes);
+  if (bytes.length > cap) {
+    throw status(413, { error: tooLargeMessage(rules) });
+  }
+  const deviceIds = [...new Set(recipientDeviceIds)];
+  await requireFamilyDevices(uploaderUserId, deviceIds);
+
+  return db.transaction(async (tx) => {
+    // Counted under a per-uploader lock, so parallel uploads can't each pass the quota.
+    await lockUser(tx, uploaderUserId);
+    const [pending] = await tx
+      .select({ total: sum(attachments.size).mapWith(Number) })
+      .from(attachments)
+      .where(eq(attachments.uploaderUserId, uploaderUserId));
+    if ((pending?.total ?? 0) + bytes.length > MAX_PENDING_BYTES_PER_USER) {
+      throw status(429, { error: 'Too many files are still waiting to be downloaded' });
+    }
+    const [row] = await tx
+      .insert(attachments)
+      .values({ uploaderUserId, size: bytes.length })
+      .returning({ id: attachments.id });
+    const id = row!.id;
+    await tx
+      .insert(attachmentRecipients)
+      .values(deviceIds.map((deviceId) => ({ attachmentId: id, deviceId })));
+    // Last, so a failed write rolls the rows back rather than leaving a row with no file.
+    await drivers().files.put(id, bytes);
+    return { id, size: bytes.length };
+  });
+}
+
+/**
+ * The ciphertext, for a device it was addressed to; anyone else gets 404. Reading changes nothing:
+ * the device acknowledges once it has the file saved (`ackAttachment`), so a download that dies
+ * half way can be tried again.
+ */
+export async function fetchAttachment(
+  deviceId: string,
+  id: string,
+): Promise<{ bytes: Uint8Array } | { url: string }> {
+  const [recipient] = await db
+    .select({ fetchedAt: attachmentRecipients.fetchedAt })
+    .from(attachmentRecipients)
+    .where(
+      and(eq(attachmentRecipients.attachmentId, id), eq(attachmentRecipients.deviceId, deviceId)),
+    );
+  if (!recipient) throw status(404, { error: 'That file is no longer available' });
+
+  // A store that serves files itself hands out a one-minute link instead of streaming them here.
+  const url = await drivers().files.signedUrl?.(id, SIGNED_URL_SECONDS);
+  if (url) return { url };
+  const bytes = await drivers().files.get(id);
+  if (!bytes) throw status(404, { error: 'That file is no longer available' });
+  return { bytes };
+}
+
+/** This device has the file. Once every recipient device has said so, it is deleted. */
+export async function ackAttachment(deviceId: string, id: string) {
+  await db
+    .update(attachmentRecipients)
+    .set({ fetchedAt: new Date() })
+    .where(
+      and(
+        eq(attachmentRecipients.attachmentId, id),
+        eq(attachmentRecipients.deviceId, deviceId),
+        isNull(attachmentRecipients.fetchedAt),
+      ),
+    );
+
+  const [waiting] = await db
+    .select({ deviceId: attachmentRecipients.deviceId })
+    .from(attachmentRecipients)
+    .where(and(eq(attachmentRecipients.attachmentId, id), isNull(attachmentRecipients.fetchedAt)))
+    .limit(1);
+  const [exists] = await db
+    .select({ id: attachments.id })
+    .from(attachments)
+    .where(eq(attachments.id, id));
+  if (exists && !waiting) await deleteAttachments([id]);
+}
+
+async function deleteAttachments(ids: string[]) {
+  for (const id of ids) {
+    await db.delete(attachments).where(eq(attachments.id, id));
+    await drivers().files.delete(id);
+  }
+}
+
+/**
+ * Files some device never collected, by the file's own age, so a file whose row went with a deleted
+ * account goes too. Recipients whose device was removed drop out by cascade without triggering a
+ * delete, so those wait for this sweep as well.
+ */
+export async function purgeExpiredAttachments(now = Date.now()): Promise<number> {
+  const old = await drivers().files.olderThan(now - ATTACHMENT_TTL_MS);
+  const expired = old.filter((name) => UUID.test(name));
+  await deleteAttachments(expired);
+  return expired.length;
+}

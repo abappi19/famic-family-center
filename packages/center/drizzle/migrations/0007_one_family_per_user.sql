@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "family_members_user_idx" ON "family_members" USING btree ("user_id");

@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+.git
+**/.env
+**/.env.*
+**/.hosted-*.env
+**/.local-secrets.env
+**/.local-signing-keys.json
+**/bundle.js

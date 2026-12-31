@@ -1,0 +1,6 @@
+.env
+.local-functions.*
+.local-secrets.env
+supabase/.local-signing-keys.json
+supabase/functions/*/bundle.js
+.hosted-*.env

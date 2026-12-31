@@ -1,0 +1,96 @@
+import { spawnSync } from 'node:child_process';
+
+import { log, password, select, text } from '@clack/prompts';
+
+import { accessToken } from './hosted-key.util.ts';
+import { answer, check, fail, tag } from './milestone.util.ts';
+import { exec } from './run.util.ts';
+
+const version = (bin: string, ...args: string[]) => {
+  const r = spawnSync(bin, args, { encoding: 'utf8' });
+  return r.status === 0 ? (r.stdout.match(/\d+\.\d+(\.\d+)?/)?.[0] ?? '') : null;
+};
+
+/** Brew on a Mac that has it, else Bun's global install (install.sh puts ~/.bun/bin on PATH). */
+async function installSupabase() {
+  const brew = process.platform === 'darwin' && version('brew', '--version') !== null;
+  const [bin, ...args] = brew
+    ? ['brew', 'install', 'supabase/tap/supabase']
+    : ['bun', 'add', '-g', 'supabase'];
+  const fix = 'Install it (supabase.com/docs/guides/cli/getting-started), then run this again.';
+  await exec(bin as string, args, process.env).catch((e: Error) => {
+    throw new Error(`Installing the Supabase CLI failed: ${e.message}\n${fix}`);
+  });
+  const v = version('supabase', '--version');
+  if (v === null) throw new Error(`The Supabase CLI is installed but not on PATH. ${fix}`);
+  return v;
+}
+
+/**
+ * Milestone 2 for a Supabase project: the CLI (installed if missing), the login, the project
+ * (unless `known`), and the database password unless SUPABASE_DB_PASSWORD is set.
+ */
+export async function prepareSupabase(env: NodeJS.ProcessEnv, known?: string): Promise<string> {
+  await check(2, 'Checking the Supabase CLI', async () => {
+    const v = version('supabase', '--version');
+    return v !== null
+      ? `Supabase CLI ${v} found`
+      : `Supabase CLI ${await installSupabase()} installed`;
+  });
+  if (accessToken()) log.success(`${tag(2)} Logged in to Supabase`);
+  else {
+    log.step(
+      `${tag(2)} Log in to Supabase: your browser opens; come back when it says you are done`,
+    );
+    if (spawnSync('supabase', ['login'], { stdio: 'inherit', env }).status !== 0)
+      fail('Logging in to Supabase failed. Run supabase login, then run this again.');
+  }
+  const ref = known ?? (await askProject(env));
+  if (env.SUPABASE_DB_PASSWORD)
+    log.success(`${tag(2)} Database password from SUPABASE_DB_PASSWORD`);
+  else
+    env.SUPABASE_DB_PASSWORD = answer(
+      await password({
+        message: `${tag(2)} The project's database password (Project Settings, Database)`,
+        validate: (v) =>
+          v ? undefined : 'The database password is needed to push the migrations.',
+      }),
+    );
+  return ref;
+}
+
+async function askProject(env: NodeJS.ProcessEnv): Promise<string> {
+  const r = spawnSync('supabase', ['projects', 'list', '-o', 'json'], { env, encoding: 'utf8' });
+  let projects: { ref: string; name: string; region?: string }[] = [];
+  try {
+    projects = JSON.parse(r.stdout || '[]');
+  } catch {
+    /* falls back to pasting the ref */
+  }
+  const PASTE = '';
+  const picked = projects.length
+    ? answer(
+        await select({
+          message: `${tag(2)} Which Supabase project?`,
+          options: [
+            ...projects.map((p) => ({
+              value: p.ref,
+              label: p.name,
+              hint: `${p.ref}, ${p.region ?? ''}`,
+            })),
+            { value: PASTE, label: 'Another project (paste its ref)' },
+          ],
+        }),
+      )
+    : PASTE;
+  return (
+    picked ||
+    answer(
+      await text({
+        message: `${tag(2)} Project ref (the 20 letters in supabase.com/dashboard/project/<ref>)`,
+        validate: (v) =>
+          /^[a-z]{20}$/.test(v?.trim() ?? '') ? undefined : 'That is not a project ref.',
+      }),
+    ).trim()
+  );
+}

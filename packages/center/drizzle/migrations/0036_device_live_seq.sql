@@ -1,0 +1,1 @@
+ALTER TABLE "devices" ADD COLUMN "live_seq" bigint DEFAULT 0 NOT NULL;

@@ -1,0 +1,1 @@
+ALTER TABLE "family_members" ADD COLUMN "status" text DEFAULT 'active' NOT NULL;

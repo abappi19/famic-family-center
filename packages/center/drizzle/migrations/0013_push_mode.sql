@@ -1,0 +1,1 @@
+ALTER TABLE "devices" ADD COLUMN "push_mode" text DEFAULT 'show' NOT NULL;

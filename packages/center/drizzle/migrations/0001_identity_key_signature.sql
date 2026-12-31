@@ -1,0 +1,1 @@
+ALTER TABLE "devices" ADD COLUMN "identity_key_signature" text NOT NULL;

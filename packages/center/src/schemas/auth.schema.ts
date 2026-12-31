@@ -1,0 +1,15 @@
+import { t } from '../utils/schema.util';
+
+export const signupBody = t.Object({
+  username: t.String({ pattern: '^[A-Za-z0-9_.]{3,32}$' }),
+  fullName: t.String({ minLength: 1, maxLength: 124 }),
+  password: t.String({ minLength: 8, maxLength: 256 }),
+  /** The person ticked "I am 18 or older". False means a parent must accept the terms. */
+  adult: t.Optional(t.Boolean()),
+  policyVersion: t.Optional(t.String({ maxLength: 16 })),
+});
+
+export const loginBody = t.Object({
+  username: t.String({ maxLength: 32 }),
+  password: t.String({ maxLength: 256 }),
+});

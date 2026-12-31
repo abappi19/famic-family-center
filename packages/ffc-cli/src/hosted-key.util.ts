@@ -1,0 +1,57 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const PREFIX = 'go-keyring-base64:';
+
+/**
+ * The owner's Supabase access token: `SUPABASE_ACCESS_TOKEN`, else what `supabase login` saved (a
+ * file on Linux, the keychain on macOS). Read only, and only sent to api.supabase.com.
+ */
+export function accessToken(): string | null {
+  if (process.env.SUPABASE_ACCESS_TOKEN) return process.env.SUPABASE_ACCESS_TOKEN;
+  const file = join(homedir(), '.supabase', 'access-token');
+  if (existsSync(file)) return readFileSync(file, 'utf8').trim() || null;
+  if (process.platform !== 'darwin') return null;
+  // ponytail: the keychain entry name is the Supabase CLI's (go-keyring); not checked on every CLI version.
+  const r = spawnSync('security', ['find-generic-password', '-s', 'Supabase CLI', '-w'], {
+    encoding: 'utf8',
+  });
+  const raw = r.status === 0 ? r.stdout.trim() : '';
+  if (!raw) return null;
+  return raw.startsWith(PREFIX)
+    ? Buffer.from(raw.slice(PREFIX.length), 'base64').toString('utf8')
+    : raw;
+}
+
+type SigningKey = { public_jwk?: { x?: string; y?: string } };
+
+/**
+ * Makes sure the project's auth signing keys hold the center's realtime key, so Realtime trusts the
+ * tokens the center signs. Matched on the public point, so a rerun finds it and imports nothing.
+ * Returns what it did.
+ */
+export async function ensureRealtimeKey(
+  ref: string,
+  privateJwk: string,
+  token: string,
+): Promise<'present' | 'imported'> {
+  const url = `https://api.supabase.com/v1/projects/${ref}/config/auth/signing-keys`;
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  const jwk = JSON.parse(privateJwk);
+  const list = await fetch(url, { headers });
+  if (!list.ok)
+    throw new Error(`Reading the signing keys failed: ${list.status} ${await list.text()}`);
+  const body = (await list.json()) as SigningKey[] | { keys?: SigningKey[] };
+  const keys = Array.isArray(body) ? body : (body.keys ?? []);
+  if (keys.some((k) => k.public_jwk?.x === jwk.x && k.public_jwk?.y === jwk.y)) return 'present';
+  const res = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ algorithm: 'ES256', status: 'in_use', private_jwk: jwk }),
+  });
+  if (!res.ok)
+    throw new Error(`Importing the realtime key failed: ${res.status} ${await res.text()}`);
+  return 'imported';
+}

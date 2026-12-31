@@ -1,0 +1,97 @@
+import { ATTACHMENT_OVERHEAD, MAX_ATTACHMENT_BYTES } from '@famic/crypto';
+import { DEFAULT_CENTER_NAME, type CenterSettings } from '@famic/shared';
+import { eq } from 'drizzle-orm';
+
+import { env } from '../config/env.service';
+import { LOCALHOST_ORIGIN } from '../consts/http.const';
+import { db } from '../db/client';
+import { centerSettings } from '../db/schema';
+import { status } from '../utils/http-error.util';
+
+/** The web client's origin, the only one allowed until the owner adds more. */
+export const WEB_ORIGIN = 'https://famic.axonpack.dev';
+
+/** What a center does before its owner changes anything: today's famic-api behaviour. */
+export const DEFAULT_SETTINGS: CenterSettings = {
+  name: DEFAULT_CENTER_NAME,
+  slug: null,
+  icon: null,
+  accent: '#5a6f8f',
+  description: '',
+  signup: 'open',
+  createFamily: 'anyone',
+  families: 'multi',
+  maxMembers: 50,
+  attachments: true,
+  maxUploadBytes: MAX_ATTACHMENT_BYTES + ATTACHMENT_OVERHEAD,
+  retentionDays: 30,
+  pushGateway: false,
+  allowedOrigins: [WEB_ORIGIN],
+  gifs: true,
+  linkPreviews: true,
+};
+
+/** Re-read at most this often per worker, so a change made by one worker reaches the others. */
+const FRESH_MS = 30_000;
+let cached: { settings: CenterSettings; at: number } | null = null;
+
+/** The settings as last read; the defaults before the first read. Synchronous for the CORS check. */
+export const settingsNow = (): CenterSettings => cached?.settings ?? DEFAULT_SETTINGS;
+
+/** The Postgres error code, also when Drizzle wraps the driver's error. */
+const codeOf = (error: unknown) => {
+  const { code, cause } = (error ?? {}) as { code?: string; cause?: { code?: string } };
+  return cause?.code ?? code;
+};
+
+/** The owner's changes over the defaults, read from the database when the copy is stale. */
+export async function loadSettings(now = Date.now()): Promise<CenterSettings> {
+  if (cached && now - cached.at < FRESH_MS) return cached.settings;
+  const [row] = await db
+    .select()
+    .from(centerSettings)
+    .where(eq(centerSettings.id, 1))
+    .catch((error: unknown) => {
+      // A database not migrated yet (no table, 42P01) serves the defaults, so health and setup work.
+      if (codeOf(error) === '42P01') return [];
+      throw error;
+    });
+  cached = { settings: { ...DEFAULT_SETTINGS, ...row?.settings }, at: now };
+  return cached.settings;
+}
+
+/** Saves a change; the next `loadSettings` on this worker sees it at once. */
+export async function updateSettings(patch: Partial<CenterSettings>) {
+  const [row] = await db.select().from(centerSettings).where(eq(centerSettings.id, 1));
+  const settings = { ...row?.settings, ...patch };
+  await db
+    .insert(centerSettings)
+    .values({ id: 1, settings })
+    .onConflictDoUpdate({ target: centerSettings.id, set: { settings, updatedAt: new Date() } });
+  cached = null;
+  return loadSettings();
+}
+
+/**
+ * The center takes its family's name, so the two never read as different things. `from` is what the
+ * family was called before (none for a new family): a center name the owner set to something else
+ * is left alone.
+ */
+export async function followFamilyName(name: string, from?: string) {
+  const current = (await loadSettings()).name;
+  if (current === DEFAULT_CENTER_NAME || current === from) await updateSettings({ name });
+}
+
+/** 403 when the owner turned attachments off. */
+export function requireAttachments() {
+  if (!settingsNow().attachments)
+    throw status(403, { error: 'Attachments are off on this center' });
+}
+
+/**
+ * The web client's origin and any the owner added in settings; localhost too outside production
+ * (`bun run dev`). The native app sends none.
+ */
+export const isAllowedOrigin = (origin: string) =>
+  settingsNow().allowedOrigins.includes(origin) ||
+  (!env.production && LOCALHOST_ORIGIN.test(origin));

@@ -1,0 +1,1 @@
+ALTER TABLE "sharing_policies" ADD COLUMN "access" text;

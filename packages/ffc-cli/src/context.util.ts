@@ -1,0 +1,86 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+
+import type { Options } from './args.util.ts';
+import { localEnv } from './run.util.ts';
+
+export type Context = Options & {
+  /** The `supabase` folder: the package's copy, or the repo's `apps/family-center/supabase`. */
+  pkgRoot: string;
+  projectDir: string;
+  drizzleDir?: string;
+  functionNames: string[];
+  buildScript: string;
+  apiUrl: string;
+  /** The app's API: one function per top-level path under it (`<api>/auth/login` is `auth`). */
+  centerUrl: string;
+  cronUrl: string;
+  /** A temp copy of the project the Supabase CLI runs in. */
+  staged: string;
+  /** Gitignored state: every secret this computer made for the center, reused by a redeploy. */
+  secretsFile: string;
+  /** Where `--server` keeps the Supabase stack: its compose files, `.env` and data. */
+  serverDir: string;
+  env: NodeJS.ProcessEnv;
+};
+
+/** The installer's folder (`install.sh` sets FFC_HOME): the checkout, the server, the keys. */
+export const ffcHome = () => process.env.FFC_HOME ?? join(homedir(), 'famic-center');
+
+export function makeContext(o: Options, here: string, staged: string): Context {
+  const pkgRoot = [
+    join(here, '..', 'supabase'),
+    join(here, '..', '..', '..', 'apps', 'family-center', 'supabase'),
+    // The bundled ffc.js from a release, run from the root of a checkout.
+    join(process.cwd(), 'apps', 'family-center', 'supabase'),
+  ].find(existsSync);
+  if (!pkgRoot) throw new Error('Cannot find the supabase folder.');
+  const projectDir = dirname(pkgRoot);
+  const drizzleDir = [
+    o.drizzle && resolve(o.drizzle),
+    join(projectDir, '..', '..', 'packages', 'center', 'drizzle', 'migrations'),
+    join(projectDir, 'drizzle'),
+  ].find((d): d is string => !!d && existsSync(d));
+  const functionsDir = join(pkgRoot, 'functions');
+  const apiUrl = o.local
+    ? (o.apiUrl ?? 'http://127.0.0.1:54321')
+    : o.server
+      ? `https://${o.domain}`
+      : `https://${o.ref}.supabase.co`;
+  const serverDir = join(ffcHome(), 'server');
+  const centerUrl = `${apiUrl}/functions/v1`;
+  return {
+    ...o,
+    pkgRoot,
+    projectDir,
+    drizzleDir,
+    // Every folder with an index.ts, as build.ts bundles them; `_shared` is not a function.
+    functionNames: existsSync(functionsDir)
+      ? readdirSync(functionsDir).filter(
+          (n) => !n.startsWith('_') && existsSync(join(functionsDir, n, 'index.ts')),
+        )
+      : [],
+    // In the repo the bundles are built first; a published CLI ships them already built.
+    buildScript: join(projectDir, 'build.ts'),
+    apiUrl,
+    centerUrl,
+    // pg_cron runs inside the database container, which reaches the API through kong.
+    cronUrl: o.local
+      ? 'http://supabase_kong_family-center:8000/functions/v1'
+      : o.server
+        ? 'http://kong:8000/functions/v1'
+        : centerUrl,
+    staged,
+    // Beside the project, unless FFC_HOME says where (the installer keeps them out of its checkout,
+    // which an update replaces).
+    secretsFile: o.server
+      ? join(serverDir, 'famic.env')
+      : join(
+          process.env.FFC_HOME ?? projectDir,
+          o.local ? '.local-secrets.env' : `.hosted-${o.ref}.env`,
+        ),
+    serverDir,
+    env: o.local ? localEnv() : process.env,
+  };
+}

@@ -1,0 +1,51 @@
+/** Where a center's realtime nudges come from. The app picks its adapter from `kind`. */
+export type RealtimeEndpoint =
+  | { kind: 'ws'; url: string }
+  | { kind: 'supabase'; url: string; anonKey: string };
+
+export type CenterCapability = 'push:gateway' | 'attachments' | 'gifs' | 'linkPreviews';
+
+/** What `GET <api>/.well-known/famic-center` returns. `signature` is Ed25519 over `canonicalJson` of the rest. */
+export type CenterDescriptor = {
+  famic: 1;
+  protocol: { min: number; max: number };
+  /** `c_<base32 of sha256(publicKey)[0..16]>` */
+  centerId: string;
+  /** Ed25519 public key, base64url. */
+  publicKey: string;
+  endpoints: { api: string; realtime: RealtimeEndpoint };
+  name: string;
+  icon: string | null;
+  accent: string;
+  slug: string | null;
+  version: string;
+  minClientVersion: string;
+  families: 'single' | 'multi';
+  signup: 'open' | 'invite';
+  capabilities: CenterCapability[];
+  limits: { maxUploadBytes: number };
+  issuedAt: string;
+  /** Ed25519 signature, base64url. */
+  signature: string;
+};
+
+/** JSON with object keys sorted at every level and no whitespace, so both sides sign the same bytes. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((v) => canonicalJson(v ?? null)).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** The exact string a descriptor's signature covers: the descriptor without `signature`. */
+export function descriptorSigningInput(
+  descriptor: CenterDescriptor | Omit<CenterDescriptor, 'signature'>,
+): string {
+  const { signature: _signature, ...rest } = descriptor as CenterDescriptor;
+  return canonicalJson(rest);
+}

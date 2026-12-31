@@ -1,0 +1,234 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { Context } from './context.util.ts';
+import { accessToken, ensureRealtimeKey } from './hosted-key.util.ts';
+import { ensureLocalSigningKey } from './local-keys.util.ts';
+import { realtimeTrustsKey } from './local-realtime.util.ts';
+import { restartLocalServe } from './local-serve.util.ts';
+import { printOwnerInvite, reserveOwnerInvite, waitForHealth } from './owner-invite.util.ts';
+import { type Cmd, output, supabase } from './run.util.ts';
+import { FCM_SECRET, SECRETS, SETUP_TOKEN } from './secrets.const.ts';
+import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
+import { stage } from './stage.util.ts';
+import { readEnvFile, readServiceAccount, resolveSecrets, writeEnvFile } from './state.util.ts';
+
+export type Step = { title: string; cmd?: Cmd; note?: string; run: () => void | Promise<void> };
+
+/**
+ * Every step of a deploy, in order, for `--dry-run` to print and the deploy to run. Rerunnable:
+ * migrations skip what's applied, kept secrets are reused, the realtime key is imported once, and
+ * the SQL steps replace what they made last time.
+ */
+export function deploySteps(c: Context, log = console.log): Step[] {
+  const sh = (cmd: Cmd) => supabase(cmd, c.env);
+  // `--yes` answers the Supabase CLI's own confirmation for hosted changes, which it can't ask for
+  // when no one is at the terminal.
+  const yes = c.yes && !c.local ? ['--yes'] : [];
+  const at = (args: string[], dir = c.staged): Cmd => ({
+    args: [...args, ...yes, '--workdir', dir],
+  });
+  const remote = c.local ? [] : ['--remote'];
+  const query =
+    (name: string, body: string): Step['run'] =>
+    async () => {
+      const file = join(c.staged, name);
+      writeFileSync(file, body);
+      await sh(at(['db', 'query', ...remote, '-f', file], c.local ? c.projectDir : c.staged));
+    };
+  let values: Record<string, string> = {};
+  let keyChanged = false;
+  const secretNames = [...SECRETS.map((s) => s.name), ...(c.fcm ? [FCM_SECRET] : [])].join(', ');
+  const steps: Step[] = [];
+  const add = (s: Step) => steps.push(s);
+
+  add({
+    title: 'Check the Supabase CLI',
+    cmd: { args: ['--version'] },
+    run: () => {
+      if (spawnSync('supabase', ['--version'], { encoding: 'utf8' }).status !== 0)
+        throw new Error(
+          'Install the Supabase CLI: brew install supabase/tap/supabase (or see supabase.com/docs/guides/cli)',
+        );
+    },
+  });
+  steps.push(...prepareSteps(c, (changed) => (keyChanged = changed)));
+  if (c.local)
+    add({
+      title: 'Check the local stack is running',
+      cmd: at(['status'], c.projectDir),
+      run: () => {
+        const r = spawnSync('supabase', ['status', '--workdir', c.projectDir], {
+          env: c.env,
+          stdio: 'ignore',
+        });
+        if (r.status !== 0)
+          throw new Error('The local stack is not running. Start it with scripts/local.sh up.');
+      },
+    });
+  else {
+    const link = at(['link', '--project-ref', c.ref as string]);
+    add({
+      title: 'Link the project (asks for the database password)',
+      cmd: link,
+      run: async () => void (await sh(link)),
+    });
+  }
+  const push = at(['db', 'push', '--include-all', ...remote]);
+  add({
+    title: `Push migrations (${c.drizzleDir ? `Drizzle SQL from ${c.drizzleDir}` : 'no Drizzle SQL found'} + family center)`,
+    cmd: push,
+    run: async () => void (await sh(push)),
+  });
+
+  const setSecrets = at(['secrets', 'set', '--env-file', c.secretsFile]);
+  add({
+    title: `Make the secrets (${secretNames}), keeping the keys ${c.secretsFile} or the project already has`,
+    cmd: c.local ? undefined : setSecrets,
+    note: 'values are never printed',
+    run: async () => {
+      const have = readEnvFile(c.secretsFile);
+      // Given once: the state file keeps it for every rerun.
+      if (c.fcm) have[FCM_SECRET] = readServiceAccount(c.fcm);
+      if (!c.local) {
+        const out =
+          spawnSync('supabase', ['secrets', 'list', '--workdir', c.staged], {
+            env: c.env,
+            encoding: 'utf8',
+          }).stdout ?? '';
+        for (const { name } of SECRETS)
+          if (!(name in have) && new RegExp(`\\b${name}\\b`).test(out)) have[name] = '';
+      }
+      values = resolveSecrets(have, c.centerUrl);
+      writeEnvFile(c.secretsFile, values);
+      if (!c.local) await sh(setSecrets);
+    },
+  });
+
+  if (c.local) {
+    add({
+      title: 'Check realtime trusts the center key; if not, restart the stack (data is kept)',
+      note: 'joins a device topic with a token the key signed',
+      run: async () => {
+        const status = JSON.parse(
+          spawnSync('supabase', ['status', '-o', 'json', '--workdir', c.projectDir], {
+            env: c.env,
+            encoding: 'utf8',
+          }).stdout || '{}',
+        ) as { ANON_KEY?: string };
+        const jwk = values.FAMIC_REALTIME_JWK as string;
+        if (
+          keyChanged ||
+          (await realtimeTrustsKey(c.apiUrl, status.ANON_KEY ?? '', jwk)) === false
+        ) {
+          // Realtime takes the key from the signing keys file only when its container is created.
+          log('Restarting the local stack so realtime trusts the center key (data is kept)');
+          await sh(at(['stop'], c.projectDir));
+          await sh(at(['start'], c.projectDir));
+        }
+      },
+    });
+    add({
+      title: `Restart the functions (${c.functionNames.join(', ')}) with those secrets`,
+      cmd: at(['functions', 'serve', '--no-verify-jwt', '--env-file', c.secretsFile], c.projectDir),
+      note: 'runs in the background; log in .local-functions.log',
+      run: () => restartLocalServe(c.projectDir, c.secretsFile, c.env),
+    });
+  } else {
+    add({
+      title: 'Check the realtime signing key is in the project; import it if not',
+      note: `GET, then POST if missing: https://api.supabase.com/v1/projects/${c.ref}/config/auth/signing-keys (SUPABASE_ACCESS_TOKEN or supabase login)`,
+      run: async () => {
+        const jwk = values.FAMIC_REALTIME_JWK;
+        if (!jwk) {
+          log(
+            `The project has a realtime key this computer has no copy of (${c.secretsFile} is missing); leaving it.`,
+          );
+          return;
+        }
+        const token = accessToken();
+        if (!token)
+          throw new Error(
+            'Run supabase login, or set SUPABASE_ACCESS_TOKEN, to check the realtime key.',
+          );
+        log(`Realtime key: ${await ensureRealtimeKey(c.ref as string, jwk, token)}`);
+      },
+    });
+    const deploy = at(['functions', 'deploy', ...c.functionNames, '--no-verify-jwt', '--use-api']);
+    add({
+      title: `Deploy the functions (${c.functionNames.join(', ')})`,
+      cmd: deploy,
+      run: async () => void (await sh(deploy)),
+    });
+  }
+
+  const q = (file: string) => at(['db', 'query', ...remote, '-f', `<${file}>`]);
+  add({
+    title: 'Store the cron URL and secret in Vault (the famic-retention job reads them)',
+    cmd: q('vault.sql'),
+    run: () => {
+      const secret = values.FAMIC_CRON_SECRET;
+      if (secret) return query('vault.sql', vaultSql(c.cronUrl, secret))();
+      log('Kept the cron secret the project has; leaving the Vault entry as it is.');
+    },
+  });
+  add({
+    title: 'Enable row level security on every app table',
+    cmd: q('rls.sql'),
+    run: query('rls.sql', rlsSql),
+  });
+  add({
+    title: `Storage bucket famic-attachments: ${c.uploads} (${c.cap} MB cap)`,
+    cmd: q('storage.sql'),
+    note: storageSql(c.uploads, c.cap),
+    run: query('storage.sql', storageSql(c.uploads, c.cap)),
+  });
+  add({
+    title: 'Check pg_cron has the famic jobs',
+    cmd: q('cron.sql'),
+    run: query('cron.sql', cronCheck),
+  });
+  add(inviteStep(c, () => values[SETUP_TOKEN] as string, log));
+  return steps;
+}
+
+/** Bundles the functions (from the repo; a built `ffc` ships them bundled) and stages the project. */
+export function prepareSteps(c: Context, keyChanged = (_changed: boolean) => {}): Step[] {
+  const steps: Step[] = [];
+  if (existsSync(c.buildScript))
+    steps.push({
+      title: `Bundle the functions (${c.functionNames.join(', ')})`,
+      note: `$ bun ${c.buildScript}`,
+      run: () => {
+        if (
+          spawnSync('bun', [c.buildScript], { stdio: output.quiet ? 'ignore' : 'inherit' })
+            .status !== 0
+        )
+          throw new Error('Bundling the functions failed (needs Bun).');
+      },
+    });
+  steps.push({
+    title: 'Copy the functions and migrations to a temp folder',
+    run: () => {
+      // Before staging, which copies the signing keys file the local stack reads.
+      if (c.local) keyChanged(ensureLocalSigningKey(c.projectDir));
+      stage(c);
+    },
+  });
+  return steps;
+}
+
+/** The last step of every deploy: the owner invite, reserved with this run's setup token. */
+export function inviteStep(c: Context, setupToken: () => string, log = console.log): Step {
+  return {
+    title: `Reserve the owner invite for "${c.name}" with the setup token, and print its link and QR`,
+    note: `POST ${c.centerUrl}/admin/api/v1/families`,
+    run: async () => {
+      if (!(await waitForHealth(c.centerUrl)))
+        throw new Error(`${c.centerUrl}/health does not answer.`);
+      log(`\nCenter URL:   ${c.centerUrl}`);
+      await printOwnerInvite(await reserveOwnerInvite(c.centerUrl, setupToken(), c.name), log);
+    },
+  };
+}

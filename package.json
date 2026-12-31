@@ -1,0 +1,29 @@
+{
+  "name": "famic-family-center",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": "https://github.com/abappi19/famic-family-center.git",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "ffc": "bun packages/ffc-cli/src/cli.ts",
+    "lint": "bun run --filter '*' lint",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test",
+    "format": "oxfmt \"**/*.{ts,md}\"",
+    "format:check": "oxfmt --check \"**/*.{ts,md}\""
+  },
+  "devDependencies": {
+    "oxfmt": "0.76.0",
+    "oxlint": "1.80.0"
+  },
+  "packageManager": "bun@1.4.2",
+  "overrides": {
+    "@types/node": "20.19.43",
+    "@types/bun": "1.4.0",
+    "bun-types": "1.4.0"
+  }
+}

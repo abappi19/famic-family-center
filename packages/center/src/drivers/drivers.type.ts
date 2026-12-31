@@ -1,0 +1,54 @@
+import type { JsonWebKey } from 'node:crypto';
+
+import type { createPush } from '../services/push/create-push.service';
+
+/** Encrypted blobs: attachments at the top level, avatars under `avatars/`. */
+export type FilesDriver = {
+  put(path: string, bytes: Uint8Array): Promise<void>;
+  get(path: string): Promise<Uint8Array | null>;
+  delete(path: string): Promise<void>;
+  /** Top-level names whose file is older than `before` (epoch ms). */
+  olderThan(before: number): Promise<string[]>;
+  /** A short-lived download link, for stores that serve files themselves; null to stream instead. */
+  signedUrl?(path: string, seconds: number): Promise<string | null>;
+  /** For health: whether the store answers, or null when it has nowhere to put files (no bucket). */
+  ready?(): Promise<boolean | null>;
+};
+
+/** Center to device nudges. `topic` comes from `deviceTopic` in `@famic/shared`. */
+export type PublishDriver = { publish(topic: string, message: object): void };
+
+/** Pushes to devices that have no open connection. Never throws. */
+export type PushDriver = ReturnType<typeof createPush>;
+
+/** Fixed-window counters shared by every worker of the center. */
+export type KvDriver = {
+  hit(key: string, windowMs: number, now: number): Promise<{ count: number; resetAt: number }>;
+};
+
+/** Turns an uploaded profile photo into what is stored and served. Throws when it can't read it. */
+export type ImageDriver = { reencodeAvatar(bytes: Uint8Array): Promise<Uint8Array> };
+
+/** The center's Ed25519 identity. */
+export type CenterKey = {
+  centerId: string;
+  /** Raw public key, base64url. */
+  publicKey: string;
+  /** Ed25519 signature, base64url. */
+  sign(data: string): string;
+};
+
+export type KeysDriver = {
+  center(): CenterKey | null;
+  /** The ES256 private JWK that signs realtime tokens, when the center has a realtime service. */
+  realtime(): JsonWebKey | null;
+};
+
+export type Drivers = {
+  files: FilesDriver;
+  publish: PublishDriver;
+  push: PushDriver;
+  kv: KvDriver;
+  image: ImageDriver;
+  keys: KeysDriver;
+};

@@ -1,0 +1,94 @@
+import { createHmac, randomBytes } from 'node:crypto';
+
+/** The supabase/supabase commit whose `docker/` folder the server runs; bump it to move Supabase on. */
+export const SUPABASE_DOCKER_REF = '8faa2c4c419810adb1bc8f8afe39e98903702b61';
+export const COMPOSE_PROJECT = 'famic-center';
+export const OVERRIDE_FILE = 'docker-compose.famic.yml';
+
+const b64url = (v: string | Buffer) => Buffer.from(v).toString('base64url');
+const hex = (n: number) => randomBytes(n).toString('hex');
+const b64 = (n: number) => randomBytes(n).toString('base64');
+
+export function hs256Jwt(payload: object, secret: string): string {
+  const input = `${b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${b64url(JSON.stringify(payload))}`;
+  return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`;
+}
+
+/** Every secret in Supabase's `.env.example`, made the way its `utils/generate-keys.sh` makes them. */
+export function stackSecrets(now = Math.floor(Date.now() / 1000)): Record<string, string> {
+  const jwtSecret = b64(30);
+  const key = (role: string) =>
+    hs256Jwt({ role, iss: 'supabase', iat: now, exp: now + 5 * 365 * 24 * 3600 }, jwtSecret);
+  return {
+    JWT_SECRET: jwtSecret,
+    ANON_KEY: key('anon'),
+    SERVICE_ROLE_KEY: key('service_role'),
+    SECRET_KEY_BASE: b64(48),
+    REALTIME_DB_ENC_KEY: hex(8),
+    VAULT_ENC_KEY: hex(16),
+    PG_META_CRYPTO_KEY: b64(24),
+    LOGFLARE_PUBLIC_ACCESS_TOKEN: b64(24),
+    LOGFLARE_PRIVATE_ACCESS_TOKEN: b64(24),
+    S3_PROTOCOL_ACCESS_KEY_ID: hex(16),
+    S3_PROTOCOL_ACCESS_KEY_SECRET: hex(32),
+    MINIO_ROOT_PASSWORD: hex(16),
+    POSTGRES_PASSWORD: hex(16),
+    DASHBOARD_PASSWORD: hex(16),
+    POOLER_TENANT_ID: 'famic',
+  };
+}
+
+/** Sets `KEY=value` lines in an env file's text: replaces the line if it is there, else appends. */
+export function setEnvLines(text: string, values: Record<string, string>): string {
+  let out = text.endsWith('\n') || !text ? text : `${text}\n`;
+  for (const [k, v] of Object.entries(values)) {
+    const line = new RegExp(`^${k}=.*$`, 'm');
+    out = line.test(out) ? out.replace(line, () => `${k}=${v}`) : `${out}${k}=${v}\n`;
+  }
+  return out;
+}
+
+/**
+ * What realtime verifies tokens with: the center's ES256 public key (the tokens devices join with)
+ * and the HS256 secret (the anon key), in the "EC public + legacy symmetric" shape Supabase's
+ * compose file describes for `API_JWT_JWKS`.
+ */
+export function realtimeJwks(privateJwk: string, jwtSecret: string): string {
+  const { kty, crv, x, y, kid } = JSON.parse(privateJwk);
+  return JSON.stringify({
+    keys: [
+      { kty, crv, x, y, kid, alg: 'ES256', use: 'sig', key_ops: ['verify'] },
+      { kty: 'oct', k: b64url(jwtSecret), alg: 'HS256', use: 'sig', key_ops: ['verify'] },
+    ],
+  });
+}
+
+/**
+ * Laid over Supabase's own compose file: realtime trusts the center's key, the functions get the
+ * center's secrets, and Caddy (HTTPS for `domain`) is the only thing reachable from outside.
+ */
+export function composeOverride(domain: string): string {
+  const port = domain.split(':')[1];
+  // A port in the domain is for trying it out locally, where 80 and 443 are often taken.
+  const ports = port ? [`${port}:${port}`] : ['80:80', '443:443', '443:443/udp'];
+  return `# Written by ffc on every run; edits are lost.
+services:
+  realtime:
+    environment:
+      API_JWT_JWKS: \${FAMIC_REALTIME_JWKS}
+  functions:
+    env_file: [famic.env]
+  api-gw:
+    ports: !reset []
+  supavisor:
+    ports: !reset []
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${domain} --to api-gw:8000
+    ports: [${ports.map((p) => `"${p}"`).join(', ')}]
+    volumes: [caddy-data:/data]
+volumes:
+  caddy-data:
+`;
+}
