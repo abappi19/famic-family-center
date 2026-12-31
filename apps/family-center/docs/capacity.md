@@ -2,7 +2,7 @@
 
 Measured on 2026-12-31 on an AWS Lightsail instance in Mumbai on the $5 plan: 512 MB of memory (412 MB usable), 2 burstable vCPUs, 20 GB SSD, Ubuntu 24.04, deployed with `ffc deploy --server` and Caddy.
 
-## Result: 512 MB doesn't run the center
+## Result: 512 MB doesn't run the full stack
 
 The stack never became usable on this plan, so no load test ran against it.
 
@@ -12,9 +12,26 @@ The stack never became usable on this plan, so no load test ran against it.
 
 coturn alone runs fine on it (6 MB, no measurable CPU at rest).
 
+## The lite center fits
+
+The lite center (see [server.md](server.md#the-lite-center)) is the same code in one process, with Postgres, Caddy and coturn from the system's packages. Measured on 2026-12-31 on a Mac, not yet on the Lightsail box:
+
+| What                                                                                        | Memory                                 |
+| ------------------------------------------------------------------------------------------- | -------------------------------------- |
+| The center at rest (compiled, `--smol`)                                                     | 27 to 53 MB                            |
+| The center with 300 open sockets, after 400 sends and pulls                                 | 99 to 118 MB                           |
+| The center while two 25 MB uploads are held at once (a third gets 503)                      | about 215 MB, back to 67 MB after 30 s |
+| Postgres tuned for lite, all processes                                                      | about 38 MB                            |
+| Ubuntu 24.04 container limited to 512 MB, center and Postgres together, at rest             | about 70 MB                            |
+| The same container under the load above, with 10 sign-ups                                   | about 210 MB at the peak, no OOM       |
+| The whole lite server in that container (systemd, Caddy, coturn, Postgres, center), at rest | about 75 MB                            |
+
+A password sign-in costs 64 MB of memory for a moment (scrypt), so several at once are the biggest spikes; Google sign-in has no such cost. The load test on the real 512 MB box is still to come.
+
 ## What to use instead
 
-- Lightsail's 2 GB plan, or any VPS with 2 GB, is what we recommend. 1 GB should fit the trimmed stack, but with little room for traffic or updates.
+- On 512 MB or 1 GB, the lite center. `ffc` picks it on its own below 1.5 GB.
+- Lightsail's 2 GB plan, or any VPS with 2 GB, for the full stack. 1 GB should fit the trimmed stack, but with little room for traffic or updates, so `ffc` installs lite there unless you pass `--edition full`.
 - A Supabase project on the Free plan, if you don't need calls through your own TURN server.
 
 ## Calls through TURN

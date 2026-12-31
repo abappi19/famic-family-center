@@ -17,6 +17,11 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] `--dry-run` prints the questions, checks and commands without changing anything ([README](../README.md#set-one-up))
 - [x] A local stack on the Mac with a smoke check and a realtime row-level security check ([local guide](../apps/family-center/docs/local.md))
 - [x] Releases: `scripts/release.sh`, a release workflow, a tarball with its `.sha256` ([ARCHITECTURE](../ARCHITECTURE.md#deploy-targets))
+- [x] The lite center for servers under 1.5 GB of memory: one process with Postgres, Caddy and coturn from apt, no Docker; fits 512 MB ([server guide](../apps/family-center/docs/server.md#the-lite-center), [capacity](../apps/family-center/docs/capacity.md#the-lite-center-fits))
+- [x] `ffc` picks lite or full from memory, CPUs, free disk and architecture, keeps the edition on updates, refuses full under 1 GB; `--edition lite|full` ([ffc](../packages/ffc-cli/README.md))
+- [x] Lite updates dump the database first and roll back to the previous release when `/health` doesn't answer in 30 s; the newest 3 releases stay ([server guide](../apps/family-center/docs/server.md#the-lite-center))
+- [x] A separate lite release: `lite-v*` tags, a binary per Linux architecture with its `.sha256`, and `lite.json` on `lite-latest` ([ARCHITECTURE](../ARCHITECTURE.md#deploy-targets))
+- [ ] Planned: moving a center between lite and full, and the load test on a real 512 MB box ([center-lite notes](../apps/center-lite/notes/README.md))
 - [ ] Planned: the hosted run end to end, with the owner invite made by the setup token ([ffc notes](../packages/ffc-cli/notes/README.md))
 
 ## The descriptor
@@ -66,10 +71,11 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## Messages, live updates and push
 
 - [x] Encrypted envelopes: send, fetch, count and acknowledge. The center can't read them ([ARCHITECTURE](../ARCHITECTURE.md#what-a-family-center-is))
-- [x] Attachments encrypted by the sender, within the upload cap ([center notes](../packages/center/notes/center.md))
+- [x] Attachments encrypted by the sender, within the upload cap; downloads stream from disk on a server, and a cap on uploads in flight answers 503 past it ([center notes](../packages/center/notes/center.md))
 - [x] A realtime token and channel; realtime only nudges a device to fetch ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
 - [x] `GET /calls/ice-servers` gives a member the ICE servers for a call: Cloudflare's public STUN, plus a 12-hour TURN login when the center runs coturn ([center notes](../packages/center/notes/center.md))
 - [x] `ffc deploy --server` runs coturn beside Caddy for calls, and the TURN ports are open ([ffc](../packages/ffc-cli/README.md))
+- [x] `/ws` answers a ping with a pong, for the app's liveness check ([center notes](../packages/center/notes/center.md))
 - [x] Typing and "has this chat open" hints, passed to open sockets of family members and never stored ([center notes](../packages/center/notes/center.md))
 - [x] Push without Firebase: a device registers its push gateway and a sealed handle, and the center asks the gateway for a wake with no text; no Firebase key on the center ([center notes](../packages/center/notes/center.md#how-it-works))
 - [x] A wake push past 20 in 10 minutes from one sender goes out without the wake ([center notes](../packages/center/notes/center.md#rate-limits))
@@ -87,6 +93,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 - [x] `famic-purge` every minute: old unfinished sessions, expired invites and link requests, finished rate-limit rows, last-seen rows older than 30 days, and realtime device messages older than 5 minutes ([center notes](../packages/center/notes/center.md#cleanup-jobs))
 - [x] `famic-retention` daily at 03:30: envelopes nobody collected after the `retentionDays` setting (7 by default), attachments after 30 days, applied sync ops after 30 days ([center notes](../packages/center/notes/center.md#cleanup-jobs))
+- [x] The lite center runs the retention pass daily and the purge hourly from timers in its process ([center notes](../packages/center/notes/center.md#cleanup-jobs))
 - [x] The owner's "retention days" setting sets how long undelivered envelopes are kept; the "maximum members" setting makes a full family answer 403 `family-full` ([center notes](../packages/center/notes/center.md#cleanup-jobs))
 
 ## Admin
