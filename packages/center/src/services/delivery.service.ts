@@ -43,22 +43,28 @@ export async function publishTo(deviceIds: string[], message: Message, later: La
   } catch (error) {
     console.warn('Realtime seq failed', error instanceof Error ? error.message : '');
   }
-  const { publish } = drivers();
-  const sends = deviceIds.map((deviceId) => {
+  const items = deviceIds.map((deviceId) => {
     const body = typeof message === 'function' ? message(deviceId) : message;
     const stamped = { ...body, seq: seqs.get(deviceId) };
-    return publish.publish(
-      deviceTopic(deviceId),
-      JSON.stringify(stamped).length > MAX_MESSAGE_CHARS ? nudgeForm(stamped) : stamped,
-    );
+    return {
+      topic: deviceTopic(deviceId),
+      message: JSON.stringify(stamped).length > MAX_MESSAGE_CHARS ? nudgeForm(stamped) : stamped,
+    };
   });
-  later(Promise.all(sends));
+  later(Promise.resolve(publishAll(items)));
+}
+
+/** Every message in one go where the driver can (`publishMany`), else one by one. */
+function publishAll(items: { topic: string; message: object }[]) {
+  const { publish } = drivers();
+  if (publish.publishMany) return publish.publishMany(items);
+  return Promise.all(items.map(({ topic, message }) => publish.publish(topic, message)));
 }
 
 /** A typing or viewing hint: no `seq`, since a lost one is harmless. */
 export function publishHint(deviceIds: string[], message: object) {
-  const { publish } = drivers();
-  for (const deviceId of deviceIds) publish.publish(deviceTopic(deviceId), message);
+  if (deviceIds.length)
+    void publishAll(deviceIds.map((id) => ({ topic: deviceTopic(id), message })));
 }
 
 /**

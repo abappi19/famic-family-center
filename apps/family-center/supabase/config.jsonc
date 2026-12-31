@@ -481,8 +481,10 @@
     "backend": "postgres",
   },
 
-  // One function per top-level API path, each bundled by build.ts. Every one checks its own tokens.
+  // `api` serves every path; the others serve one top-level path each, kept for apps that saved
+  // `<url>/functions/v1`. Each is bundled by build.ts. Every one checks its own tokens.
   "functions": {
+    "api": { "verify_jwt": false, "entrypoint": "./functions/api/bundle.js" },
     "auth": { "verify_jwt": false, "entrypoint": "./functions/auth/bundle.js" },
     "famic-center": { "verify_jwt": false, "entrypoint": "./functions/famic-center/bundle.js" },
     "admin": { "verify_jwt": false, "entrypoint": "./functions/admin/bundle.js" },

@@ -7,6 +7,7 @@ import {
   accessToken,
   disableAuthSignup,
   ensureRealtimeKey,
+  poolerUrl,
   projectRegion,
 } from './hosted-key.util.ts';
 import { ensureLocalSigningKey } from './local-keys.util.ts';
@@ -112,6 +113,13 @@ export function deploySteps(c: Context, log = console.log): Step[] {
       // Devices send it as `x-region`, so the functions run next to the database, not the caller.
       const token = c.local ? null : accessToken();
       if (token) values.FAMIC_FUNCTION_REGION = await projectRegion(c.ref as string, token);
+      // The functions reach the database through the transaction pooler. Without the password the
+      // project keeps the DATABASE_URL it has (or Supabase's own SUPABASE_DB_URL).
+      const password = c.env.SUPABASE_DB_PASSWORD;
+      if (token && password) {
+        values.DATABASE_URL = await poolerUrl(c.ref as string, password, token);
+        values.DATABASE_SSL = 'true';
+      }
       writeEnvFile(c.secretsFile, values);
       if (!c.local) await sh(setSecrets);
     },

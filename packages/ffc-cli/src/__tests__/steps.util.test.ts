@@ -50,6 +50,16 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
   }
   if (url === `https://api.supabase.com/v1/projects/${REF}`)
     return Response.json({ region: 'us-east-2' });
+  if (url.endsWith('/config/database/pooler'))
+    return Response.json([
+      { database_type: 'READ_REPLICA', db_user: 'x', db_host: 'replica', db_name: 'postgres' },
+      {
+        database_type: 'PRIMARY',
+        db_user: `postgres.${REF}`,
+        db_host: 'aws-0-us-east-2.pooler.supabase.com',
+        db_name: 'postgres',
+      },
+    ]);
   if (url.endsWith('/health')) return Response.json({ ok: true });
   if (url.endsWith('/admin/api/v1/families')) {
     posts.push(url);
@@ -169,6 +179,16 @@ describe('hosted deploy steps', () => {
     expect(second.FAMIC_SETUP_TOKEN).not.toBe(first.FAMIC_SETUP_TOKEN);
     expect(posts.filter((u) => u.endsWith('/signing-keys'))).toHaveLength(0);
     expect(calls.some((a) => a.some((x) => x.endsWith('vault.sql')))).toBe(true);
+  });
+
+  it('points the functions at the transaction pooler when it has the database password', async () => {
+    const c = { ...context(), env: { SUPABASE_DB_PASSWORD: 'p@ss word' } };
+    await run(c);
+    const secrets = readEnvFile(c.secretsFile);
+    expect(secrets.DATABASE_URL).toBe(
+      `postgresql://postgres.${REF}:p%40ss%20word@aws-0-us-east-2.pooler.supabase.com:6543/postgres`,
+    );
+    expect(secrets.DATABASE_SSL).toBe('true');
   });
 });
 

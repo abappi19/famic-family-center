@@ -33,5 +33,8 @@ export const attachmentRecipients = pgTable(
       .references(() => devices.id, { onDelete: 'cascade' }),
     fetchedAt: timestamp('fetched_at', { withTimezone: true }),
   },
-  (table) => [primaryKey({ columns: [table.attachmentId, table.deviceId] })],
+  (table) => [
+    primaryKey({ columns: [table.attachmentId, table.deviceId] }),
+    index('attachment_recipients_device_idx').on(table.deviceId),
+  ],
 );

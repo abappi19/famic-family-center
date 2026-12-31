@@ -25,5 +25,10 @@ export const envelopes = pgTable(
     notify: boolean().notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('envelopes_recipient_idx').on(table.recipientDeviceId, table.createdAt)],
+  (table) => [
+    index('envelopes_recipient_idx').on(table.recipientDeviceId, table.createdAt),
+    // Removing a device or a person deletes their sent copies.
+    index('envelopes_sender_device_idx').on(table.senderDeviceId),
+    index('envelopes_sender_user_idx').on(table.senderUserId),
+  ],
 );

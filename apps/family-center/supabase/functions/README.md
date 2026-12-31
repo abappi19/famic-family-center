@@ -1,8 +1,11 @@
 # Family center functions
 
-One Supabase Edge Function per top-level API path. The app calls `endpoints.api` =
-`<supabase url>/functions/v1`, so `POST <api>/auth/login` reaches the `auth` function with the path
-`/auth/login`, and every path stays the same as on the Bun host.
+`api` serves every route. The descriptor's `endpoints.api` is `<supabase url>/functions/v1/api`, so
+`POST <api>/auth/login` reaches `api` with the path `/api/auth/login`, the handler drops the `/api`,
+and every path stays the same as on the Bun host. One function means an app warms one instance.
+
+The older functions, one per top-level path, stay for apps that saved `<supabase url>/functions/v1`:
+`POST <that>/auth/login` reaches the `auth` function with the path `/auth/login`.
 
 Each function is a short list of routes over the services in `@famic/center`. The logic lives in
 the services, so a function never copies it.
@@ -14,39 +17,33 @@ the services, so a function never copies it.
   version gates, auth, validation, rate budgets, ETags and the error mapping.
 - `_shared/runtime.ts`: sets the Supabase drivers once per isolate, exports `endpoints` (for the
   descriptor), and `serve(routes, options)`.
-- `<name>/index.ts`: the function. `build.ts` bundles it into `<name>/bundle.js` (gitignored), which
-  is the `entrypoint` set in `config.jsonc`.
+- `<name>/routes.ts`: the routes for one top-level path.
+- `api/index.ts`: every `routes.ts` in one `serve()`, with the families write hook and the admin
+  CORS for `/admin/` paths.
+- `<name>/index.ts`: the older one-path function, `serve(routes)`. `build.ts` bundles each
+  `index.ts` into `<name>/bundle.js` (gitignored), the `entrypoint` set in `config.jsonc`.
 
-## Add a function
+## Add a route
 
-1. Create `<name>/index.ts`. Name it after the path's first segment, for example `devices` for
-   `/devices/...`:
+1. Add it to the `routes` list in `<name>/routes.ts`, where `<name>` is the path's first segment,
+   for example `devices` for `/devices/...`:
 
    ```ts
-   import { deviceNameBody } from '@famic/center/schemas/device.schema';
-   import { requireDevice } from '@famic/center/services/own-device.service';
-   import { renameDevice } from '@famic/center/services/device-registration.service';
-
-   import { route } from '../_shared/handler';
-   import { serve } from '../_shared/runtime';
-
-   serve([
-     route({
-       method: 'PUT',
-       path: '/devices/:id/name',
-       auth: true,
-       body: deviceNameBody,
-       handle: async ({ auth, params, body }) => {
-         requireDevice(auth.deviceId);
-         await renameDevice(auth.user.id, params.id, body.name);
-         return { ok: true };
-       },
-     }),
-   ]);
+   route({
+     method: 'PUT',
+     path: '/devices/:id/name',
+     auth: true,
+     body: deviceNameBody,
+     handle: async ({ auth, params, body }) => {
+       requireDevice(auth.deviceId);
+       await renameDevice(auth.user.id, params.id, body.name);
+       return { ok: true };
+     },
+   }),
    ```
 
-2. Add `"<name>": { "verify_jwt": false, "entrypoint": "./functions/<name>/bundle.js" }` to
-   `functions` in `../config.jsonc`. `build.ts` and `ffc` find the function by its folder.
+2. A new first segment gets its own `<name>/routes.ts` exporting `routes`, spread into the list in
+   `api/index.ts`. It needs no one-path function: only apps from before `api` call those.
 3. Run `bun run build` in `apps/family-center`. `supabase functions serve` picks up the new bundle
    on the next request.
 
@@ -68,15 +65,16 @@ the services, so a function never copies it.
   that status and body. Set headers or a non-200 status through `set`, as in Elysia.
 - `auth: true` gives `auth` = `{ user, sessionId, deviceId }`, with the same 401 bodies that
   `authMiddleware` sends.
-- Pass `{ after: announceFamilyChange }` to `serve` in a function whose writes change a family
-  (`families`, `invites`). It runs after each response through `EdgeRuntime.waitUntil`.
-- The admin function also needs the admin CORS from `services/admin/admin-cors.service.ts`, which
-  the handler doesn't add yet.
+- `api` (and the older `families` and `invites` functions) passes `{ after: announceFamilyChange }`
+  to `serve`. It runs after each response through `EdgeRuntime.waitUntil` and does nothing but for
+  a write under `/families/:id`.
+- Admin paths get the admin panel's CORS from `admin/cors.ts`, which `api` wraps around `/admin/`
+  paths and the older `admin` function around everything.
 
 ## Test
 
 - Handler: `bunx vitest run` in `apps/family-center`, which mocks the services (see
   `_shared/__tests__/handler.test.ts`).
-- Locally: `bun run build`, then `curl http://127.0.0.1:54321/functions/v1/<path>` against
+- Locally: `bun run build`, then `curl http://127.0.0.1:54321/functions/v1/api/<path>` against
   `supabase functions serve`. Compare the response with the route tests in
   `packages/center/src/__tests__/`, which pin the response bodies.

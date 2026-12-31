@@ -5,8 +5,11 @@ import type { RealtimeTokenResponse } from '@famic/shared';
 import { drivers } from '../drivers';
 import { status } from '../utils/http-error.util';
 
-/** Short, so a signed-out or removed device can't rejoin its topics for long. */
-export const REALTIME_TOKEN_TTL_MS = 15 * 60_000;
+/**
+ * An hour, the user's call: fewer token calls, but a signed-out or removed device can rejoin its
+ * topics until its token runs out (it hears `signed-out` at once either way).
+ */
+export const REALTIME_TOKEN_TTL_MS = 60 * 60_000;
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 

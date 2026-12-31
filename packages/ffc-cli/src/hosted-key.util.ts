@@ -106,3 +106,23 @@ export async function ensureRealtimePrivate(
     throw new Error(`Turning off Realtime public access failed: ${res.status} ${await res.text()}`);
   return 'set';
 }
+
+type Pooler = { database_type?: string; db_user: string; db_host: string; db_name: string };
+
+/**
+ * The project's transaction pooler (port 6543) as a connection URL, for the functions'
+ * `DATABASE_URL`: many short-lived function instances share its connections instead of each
+ * opening its own to the database.
+ */
+export async function poolerUrl(ref: string, password: string, token: string): Promise<string> {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/database/pooler`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok)
+    throw new Error(`Reading the project's pooler failed: ${res.status} ${await res.text()}`);
+  const list = (await res.json()) as Pooler[];
+  const pooler = list.find((p) => p.database_type === 'PRIMARY') ?? list[0];
+  if (!pooler) throw new Error('The project has no connection pooler.');
+  const user = encodeURIComponent(pooler.db_user);
+  return `postgresql://${user}:${encodeURIComponent(password)}@${pooler.db_host}:6543/${pooler.db_name}`;
+}

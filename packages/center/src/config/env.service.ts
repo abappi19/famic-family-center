@@ -22,6 +22,10 @@ export const env = {
     const pool = Number(read('DATABASE_POOL'));
     return pool > 0 ? pool : undefined;
   },
+  /** Running as a Supabase Edge Function, which always has `SUPABASE_URL`. */
+  get edgeFunction() {
+    return !!read('SUPABASE_URL');
+  },
   get databaseSsl() {
     return read('DATABASE_SSL') === 'true';
   },

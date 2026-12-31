@@ -82,7 +82,8 @@ The gateway sends a data-only push, and the app pulls and shows the notification
 with a dot) returns one signed document. The signature is Ed25519 over its canonical JSON.
 
 - `capabilities` lists what the owner has on: `push:gateway`, `attachments`, `gifs` (a key is set)
-  and `linkPreviews`.
+  and `linkPreviews`, plus `calls:turn` when the center runs coturn. `directory` and
+  `envelopes:ack` say the center has the combined calls below; an app uses them only then.
 - `signup` (`open` or `invite`), `families` (`single` or `multi`), `protocol` (`min` and `max`),
   `minClientVersion` and `limits.maxUploadBytes`.
 - `endpoints.region` on a Supabase project: the database's region. Devices send it back as
@@ -98,6 +99,8 @@ Two `pg_cron` jobs run on the Supabase host (`famic.purge` and `famic.ping_reten
 - `famic-purge`, every minute: deletes unfinished sessions older than 10 minutes, expired invites
   and link requests, finished rate-limit rows, last-seen rows older than 30 days, and the realtime
   device messages older than 5 minutes.
+- `famic-trim-cron-log`, daily at 03:15: deletes pg_cron's run log older than a day. The purge
+  alone logs 1,440 runs a day, and pg_cron never deletes them.
 - `famic-retention`, daily at 03:30: calls `POST /internal/retention` with the cron secret. The
   pass deletes envelopes nobody collected after 7 days, attachments after 30 days and applied sync
   ops after 30 days, and logs the run for the admin health page. Without the secret the route
@@ -109,6 +112,28 @@ and realtime rows, which it doesn't have) hourly, from timers in its process.
 
 The owner's `retentionDays` and `maxMembers` settings can be saved but nothing reads them yet: the
 windows above are fixed.
+
+## Speed on Supabase
+
+On the local stack, round trips cost more than the SQL itself, so these cut requests and statements:
+
+- `GET /v1/directory` returns what `GET /families`, `GET /families/:id` and
+  `GET /families/:id/devices` return, in the shape the `family-changed` event carries; only
+  `families` for someone with no active family.
+- `POST /envelopes/pull { ack? }` acknowledges `ack`, then answers like `GET /envelopes`. A pull of
+  n pages costs n + 1 requests instead of 2n. `POST /envelopes` takes an optional `ack` list too,
+  acknowledged before the send.
+- A `GET` reuses the session this process read for its token within 30 seconds
+  (`SESSION_CACHE_MS`). Any other method reads it again and drops that person's copies, so a
+  sign-out or a removed device takes effect at once in the same process, and within 30 seconds in
+  another.
+- A send's realtime messages go out in one `realtime.send` statement over all its devices
+  (`publishMany` on the publish driver). The waiting cap (5,000 a device, 1,000 a sender) is counted
+  at most once a minute per device, per process, so it may apply up to a minute late.
+- Realtime tokens last an hour. A signed-out or removed device hears `signed-out` at once, but could
+  rejoin its topics until its token runs out.
+- On an Edge Function each instance keeps at most two database connections and closes them after
+  20 idle seconds. `rate_limits` is an unlogged table: losing its counters in a crash is harmless.
 
 ## Google sign-in
 

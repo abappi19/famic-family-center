@@ -94,6 +94,33 @@ describe('envelopes', () => {
     expect((await call('GET', '/envelopes', { token: bob.token })).body.envelopes).toHaveLength(0);
   });
 
+  it('acks and answers the next page in one pull, and acks inside a send', async () => {
+    const { ana, bob, anaDevice, bobDevice } = await setup();
+    const send = (token: string, deviceId: string, ciphertext: string, ack?: string[]) =>
+      call('POST', '/envelopes', {
+        token,
+        body: { messages: [{ deviceId, ciphertext }], ...(ack ? { ack } : {}) },
+      });
+    await send(ana.token, bobDevice.id, 'one');
+
+    const first = await call('POST', '/envelopes/pull', { token: bob.token, body: {} });
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ hasMore: false, dropped: 0 });
+    expect(first.body.envelopes.map((e: { ciphertext: string }) => e.ciphertext)).toEqual(['one']);
+
+    await send(ana.token, bobDevice.id, 'two');
+    const second = await call('POST', '/envelopes/pull', {
+      token: bob.token,
+      body: { ack: [first.body.envelopes[0].id] },
+    });
+    expect(second.body.envelopes.map((e: { ciphertext: string }) => e.ciphertext)).toEqual(['two']);
+
+    // Bob's delivered receipt carries the ack for 'two'.
+    const receipt = await send(bob.token, anaDevice.id, 'delivered', [second.body.envelopes[0].id]);
+    expect(receipt.status).toBe(200);
+    expect((await call('GET', '/envelopes', { token: bob.token })).body.envelopes).toHaveLength(0);
+  });
+
   it('hands push the notify flag and the hint, and refuses an oversized hint', async () => {
     const { ana, bobDevice } = await setup();
     const notify = vi.spyOn(push, 'notify');
@@ -280,6 +307,21 @@ describe('waiting cap', () => {
     expect(first.body.dropped).toBe(0);
     expect(has(first.body as never, 'oldest-text')).toBe(true);
     expect(has(first.body as never, 'receipt')).toBe(false);
+  });
+
+  it('counts the cap at most once a minute per device', async () => {
+    const { CAP_CHECK_MS, MAX_WAITING } = await import('../services/envelope.service');
+    const { fill, send, pull } = await filled();
+    await send();
+    await fill('bob', MAX_WAITING);
+    await send();
+    expect((await pull()).body.dropped).toBe(0);
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + CAP_CHECK_MS);
+    await send();
+    clock.mockRestore();
+    expect((await pull()).body.dropped).toBe(3);
   });
 
   it('refuses a batch that names one device twice', async () => {

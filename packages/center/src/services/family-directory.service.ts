@@ -59,3 +59,18 @@ export async function familyDevices(familyId: string, userId: string) {
       ),
     );
 }
+
+/**
+ * `GET /v1/directory`: the three directory GETs in one, for the person's active family, as
+ * `family-changed` carries them. Only `families` when they have no active family.
+ */
+export async function directoryOf(userId: string) {
+  const families = await familiesOf(userId);
+  const active = families.find((f) => f.status === 'active');
+  if (!active) return { families };
+  const [{ members, pending, role }, theirDevices] = await Promise.all([
+    familyDetail(active.id, userId),
+    familyDevices(active.id, userId),
+  ]);
+  return { families, family: { members, pending, role }, devices: theirDevices };
+}

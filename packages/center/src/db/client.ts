@@ -13,12 +13,14 @@ if (!url) {
 }
 
 // `prepare: false` keeps a transaction pooler in front of Postgres working; the Compose database
-// does not need it and does not mind it.
+// does not need it and does not mind it. An Edge Function instance keeps at most two connections
+// and lets them go after 20 idle seconds, so many instances don't hold the database's connections.
 export const sql = postgres(url, {
   ssl: env.databaseSsl ? 'require' : false,
   prepare: false,
   // postgres.js treats a present-but-undefined `max` as zero connections, so only pass a real one.
   ...(env.databasePool && { max: env.databasePool }),
+  ...(env.edgeFunction ? { max: 2, idle_timeout: 20, connect_timeout: 10 } : {}),
 });
 
 export const db = drizzle(sql, { schema });

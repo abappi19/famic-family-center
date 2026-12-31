@@ -1,6 +1,8 @@
 /**
  * Bundles each function (`supabase/functions/<name>/index.ts`) with everything it imports, npm
- * packages included, into `<name>/bundle.js`, the entrypoint `config.jsonc` names. The services'
+ * packages included, into `<name>/bundle.js`, the entrypoint `config.jsonc` names: `api`, which
+ * serves every route, and the older one-path functions, each with only its own routes so it starts
+ * as fast as before. The services'
  * extensionless imports are something the edge runtime's module graph doesn't follow, and a bundle
  * needs no `npm:` download at cold start. Run before `supabase functions serve` or `deploy`:
  * `bun run build` here, or `bun apps/family-center/build.ts`.

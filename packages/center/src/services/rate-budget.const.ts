@@ -132,6 +132,7 @@ export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
   ],
   'POST /envelopes': ['send'],
   'POST /envelopes/ack': ['ack'],
+  'POST /envelopes/pull': ['ack'],
   'POST /attachments': ['attach'],
   'POST /attachments/:id/ack': ['attach-ack'],
   'GET /attachments/:id': ['attach-get'],
