@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
+import { userInfo } from 'node:os';
 
 import { log, select } from '@clack/prompts';
 
 import type { Reach } from './args.util.ts';
 import { cloudVm, ownsIp, publicIp } from './machine.util.ts';
-import { act, answer, check, fail, tag } from './milestone.util.ts';
+import { act, answer, check, fail, tag, wizardRun } from './milestone.util.ts';
 import { prepareCaddy } from './reach-caddy.util.ts';
 import { prepareFunnel } from './reach-funnel.util.ts';
 import { prepareTunnel } from './reach-tunnel.util.ts';
@@ -14,6 +15,8 @@ const composeVersion = () => {
   const r = spawnSync('docker', ['compose', 'version', '--short'], { encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : null;
 };
+
+const quote = (a: string) => `'${a.replaceAll("'", "'\\''")}'`;
 
 /** Docker with Compose, installed with Docker's own script on Linux when missing. */
 export async function prepareDocker() {
@@ -33,6 +36,22 @@ export async function prepareDocker() {
       );
     return `Docker Compose ${v} found`;
   });
+  if (
+    spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0 ||
+    process.platform !== 'linux'
+  )
+    return;
+  // A non-root user (ubuntu on a fresh VPS) can't reach the daemon Docker's script just installed.
+  // Join the docker group, then run this same command again under it: a new group only applies to
+  // a new login, which `sg` gives without logging out.
+  const user = userInfo().username;
+  if (!act(2, `Letting ${user} use Docker`, 'sudo', ['usermod', '-aG', 'docker', user]))
+    fail(`Add ${user} to the docker group (sudo usermod -aG docker ${user}), then log in again.`);
+  if (wizardRun.dry) return;
+  const r = spawnSync('sg', ['docker', '-c', process.argv.map(quote).join(' ')], {
+    stdio: 'inherit',
+  });
+  process.exit(r.status ?? 1);
 }
 
 /** Milestone 6 for this machine: Docker, its address, and how phones reach the center. */
