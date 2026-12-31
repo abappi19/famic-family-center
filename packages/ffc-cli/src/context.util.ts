@@ -32,8 +32,6 @@ export function makeContext(o: Options, here: string, staged: string): Context {
   const pkgRoot = [
     join(here, '..', 'supabase'),
     join(here, '..', '..', '..', 'apps', 'family-center', 'supabase'),
-    // The bundled ffc.js from a release, run from the root of a checkout.
-    join(process.cwd(), 'apps', 'family-center', 'supabase'),
   ].find(existsSync);
   if (!pkgRoot) throw new Error('Cannot find the supabase folder.');
   const projectDir = dirname(pkgRoot);

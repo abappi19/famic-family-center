@@ -30,8 +30,8 @@ note (the owner scans that link).
       at its latest release tag, installs Bun and the dependencies, and runs `ffc`, as one list of
       numbered milestones
 - [x] Releases: `scripts/release.sh <version>` bumps and pushes the tag, and the release workflow
-      runs the checks, creates the GitHub release with `ffc.js` and pushes the image for amd64 and
-      arm64; `--local [--no-image]` does it all from this machine instead. CI runs the checks on
+      runs the checks and creates the GitHub release with the install line as its notes; `--local`
+      does it from this machine instead. CI runs the checks on
       every pull request and push to main
 - [ ] Planned: the hosted run end to end, with the owner invite made by the setup token
       (famic-experience plan, P1)

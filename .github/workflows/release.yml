@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: write
-  packages: write
 
 jobs:
   # scripts/release.sh --local makes the release before the tag exists; then there is nothing to do.
@@ -40,33 +39,12 @@ jobs:
       - run: bun run lint
       - run: bun run format:check
       - run: bun run test
-      - run: bun run bundle
-        working-directory: packages/ffc-cli
-      - name: GitHub release with ffc.js
+      - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" packages/ffc-cli/dist/ffc.js --title "$GITHUB_REF_NAME" --notes "Set up or update a Famic family center:
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "Set up or update a Famic family center:
 
           \`\`\`
           curl -fsSL https://famic.axonpack.dev/install.sh | bash
-          \`\`\`
-
-          \`ffc.js\` is the same CLI in one file. Run \`bun ffc.js\` from the root of a checkout of this tag."
-      - id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ghcr.io/abappi19/famic-family-center:${{ steps.version.outputs.version }}
-            ghcr.io/abappi19/famic-family-center:latest
+          \`\`\`"

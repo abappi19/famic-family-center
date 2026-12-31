@@ -36,8 +36,6 @@ From a checkout, run `bun install` at the root, then:
 bun packages/ffc-cli/src/cli.ts [<command> [options]]
 ```
 
-Each release also carries `ffc.js`, the CLI in one file (`bun run bundle` here). Run it with `bun ffc.js` from the root of a checkout, where it finds the functions and migrations.
-
 ## Commands
 
 ```

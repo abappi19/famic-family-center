@@ -7,7 +7,6 @@
   "type": "module",
   "scripts": {
     "ffc": "bun src/cli.ts",
-    "bundle": "bun build src/cli.ts --target bun --outfile dist/ffc.js",
     "lint": "oxlint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

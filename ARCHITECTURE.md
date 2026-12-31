@@ -34,7 +34,7 @@ The same routes serve every host. What changes per host is a driver: where files
 - **This machine.** Supabase's self-hosting stack in Docker, reached through Caddy with a Let's Encrypt certificate (public IP), a Cloudflare Tunnel or Tailscale Funnel.
 - **A VPS over SSH.** It runs the same install line on the server.
 
-Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks, publishes the GitHub release with `ffc.js` and pushes `ghcr.io/abappi19/famic-family-center`.
+Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks and publishes the GitHub release, with the install line as its notes. The install line is the only way to get the center; there is no package or image.
 
 ## Realtime key trust
 
