@@ -1,9 +1,9 @@
 import { and, asc, count, eq, gt, inArray, type SQL } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { devices, envelopes } from '../db/schema';
-import { onEnvelopesStored } from './delivery.service';
-import { familyPeersOf } from './family-access.service';
+import { envelopes } from '../db/schema';
+import { type Later, onEnvelopesStored } from './delivery.service';
+import { requireFamilyDevices } from './family-access.service';
 import { status } from '../utils/http-error.util';
 
 export const PULL_LIMIT = 200;
@@ -72,7 +72,11 @@ async function dropOverflow(senderUserId: string, deviceIds: string[]) {
     await dropOldest(deviceId, eq(envelopes.recipientDeviceId, deviceId), n - MAX_WAITING);
 }
 
-/** Only to devices of people the sender shares a family with, or the sender's own other devices. */
+/**
+ * Only to devices of people the sender shares a family with, or the sender's own other devices.
+ * `later` carries what runs after the response (an Edge Function's `waitUntil`): the waiting-cap
+ * cleanup, the realtime sends and the push, so the sender doesn't wait for them.
+ */
 export async function storeEnvelopes(
   sender: { userId: string; deviceId: string },
   messages: { deviceId: string; ciphertext: string }[],
@@ -82,20 +86,13 @@ export async function storeEnvelopes(
     family,
     wake,
   }: { notify?: boolean; hint?: string; family?: boolean; wake?: boolean } = {},
+  later: Later = (work) => void work,
 ) {
   const deviceIds = [...new Set(messages.map((message) => message.deviceId))];
   // One copy per device: repeats would only fill that device's waiting cap.
   if (deviceIds.length !== messages.length)
     throw status(400, { error: 'Each device can appear only once in a batch' });
-  const peers = (await familyPeersOf(sender.userId)).map((peer) => peer.userId);
-  const allowed = await db
-    .select({ id: devices.id })
-    .from(devices)
-    .where(and(inArray(devices.id, deviceIds), inArray(devices.userId, [sender.userId, ...peers])));
-
-  if (allowed.length !== deviceIds.length) {
-    throw status(403, { error: 'One of those devices is not in your family' });
-  }
+  await requireFamilyDevices(sender.userId, deviceIds);
 
   const stored = await db
     .insert(envelopes)
@@ -110,8 +107,16 @@ export async function storeEnvelopes(
     )
     .returning();
 
-  await dropOverflow(sender.userId, deviceIds);
-  await onEnvelopesStored(stored, { senderUserId: sender.userId, notify, hint, family, wake });
+  later(
+    dropOverflow(sender.userId, deviceIds).catch((error) =>
+      console.warn('Waiting cap failed', error instanceof Error ? error.message : ''),
+    ),
+  );
+  await onEnvelopesStored(
+    stored,
+    { senderUserId: sender.userId, notify, hint, family, wake },
+    later,
+  );
   // The sender only needs to know which copies were stored, not its own ciphertext back.
   return stored.map(({ id, recipientDeviceId }) => ({ id, recipientDeviceId }));
 }

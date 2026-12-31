@@ -226,11 +226,14 @@ describe('waiting cap', () => {
           })),
         );
     };
-    const send = () =>
-      call('POST', '/envelopes', {
+    const send = async () => {
+      await call('POST', '/envelopes', {
         token: ctx.ana.token,
         body: { messages: [{ deviceId: ctx.bobDevice.id, ciphertext: 'new' }] },
       });
+      // The cap is enforced after the response, so the sender doesn't wait for it.
+      await new Promise((r) => setTimeout(r, 200));
+    };
     const pull = () => call('GET', '/envelopes', { token: ctx.bob.token });
     return { ...ctx, fill, send, pull };
   }

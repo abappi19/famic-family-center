@@ -11,7 +11,7 @@ import type { PublishDriver } from '../drivers.type';
 export const realtimePublish: PublishDriver = {
   publish(topic, message) {
     const event = (message as { type?: string }).type ?? 'message';
-    void db
+    return db
       .execute(
         sql`select realtime.send(${JSON.stringify(message)}::jsonb, ${event}, ${topic}, true)`,
       )

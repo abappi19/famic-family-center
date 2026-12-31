@@ -15,8 +15,11 @@ export type FilesDriver = {
   ready?(): Promise<boolean | null>;
 };
 
-/** Center to device nudges. `topic` comes from `deviceTopic` in `@famic/shared`. */
-export type PublishDriver = { publish(topic: string, message: object): void };
+/**
+ * Center to device nudges. `topic` comes from `deviceTopic` in `@famic/shared`. A driver that sends
+ * over the network returns the send, so an Edge Function can keep the isolate alive until it lands.
+ */
+export type PublishDriver = { publish(topic: string, message: object): unknown };
 
 /** Pushes to devices that have no open connection. Never throws. */
 export type PushDriver = ReturnType<typeof createPush>;

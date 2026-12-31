@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import { devices, familyMembers, type FamilyRole } from '../db/schema';
@@ -79,11 +79,16 @@ export async function activeMemberIds(
 
 /** Refuses unless every device belongs to `userId` or to someone who shares a family with them. */
 export async function requireFamilyDevices(userId: string, deviceIds: string[]) {
-  const peers = (await familyPeersOf(userId)).map((peer) => peer.userId);
+  // One round trip: the peers are a subquery, not a separate read.
   const allowed = await db
     .select({ id: devices.id })
     .from(devices)
-    .where(and(inArray(devices.id, deviceIds), inArray(devices.userId, [userId, ...peers])));
+    .where(
+      and(
+        inArray(devices.id, deviceIds),
+        or(eq(devices.userId, userId), inArray(devices.userId, familyPeersOf(userId))),
+      ),
+    );
   if (allowed.length !== new Set(deviceIds).size) {
     throw status(403, { error: 'One of those devices is not in your family' });
   }

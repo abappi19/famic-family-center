@@ -11,7 +11,7 @@ import {
 import { refusedHint } from '@famic/center/services/media-rules.service';
 
 import { route } from '../_shared/handler';
-import { serve } from '../_shared/runtime';
+import { serve, waitUntil } from '../_shared/runtime';
 
 serve([
   route({
@@ -35,7 +35,7 @@ serve([
       // Answered 200 with nothing stored, not an error: see the Elysia route.
       const refused = await refusedHint(auth.user.id, body.hint);
       if (refused) return { envelopes: [], refused };
-      return { envelopes: await storeEnvelopes(sender, body.messages, body) };
+      return { envelopes: await storeEnvelopes(sender, body.messages, body, waitUntil) };
     },
   }),
   route({
