@@ -71,7 +71,7 @@ The socket lets `ffc` start the stack on the host. The center's folder is mounte
 | `packages/shared`    | `@famic/shared`: the money and date math and the center contracts the apps share | MIT      |
 | `packages/tsconfig`  | `@famic/tsconfig`: the TypeScript bases                                          | MIT      |
 
-`bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything.
+`bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything. CI runs the same on every pull request. `scripts/release.sh <version>` tags a release, and the release workflow publishes it: the GitHub release with `ffc.js`, and the image for amd64 and arm64.
 
 ## Licences
 

@@ -29,7 +29,10 @@ note (the owner scans that link).
 - [x] The installer (`curl -fsSL https://famic.axonpack.dev/install.sh | bash`) clones this repo
       at its latest release tag, installs Bun and the dependencies, and runs `ffc`, as one list of
       numbered milestones
-- [x] `scripts/release.sh <version>`: the tag, a GitHub release with `ffc.js`, and the Docker image (`--no-image` until the GHCR token exists)
+- [x] Releases: `scripts/release.sh <version>` bumps and pushes the tag, and the release workflow
+      runs the checks, creates the GitHub release with `ffc.js` and pushes the image for amd64 and
+      arm64; `--local [--no-image]` does it all from this machine instead. CI runs the checks on
+      every pull request and push to main
 - [ ] Planned: the hosted run end to end, with the owner invite made by the setup token
       (famic-experience plan, P1)
 
