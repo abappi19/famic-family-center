@@ -4,6 +4,8 @@ import {
   maxBytesOf,
   tooLargeMessage,
 } from '@famic/crypto';
+import { randomUUID } from 'node:crypto';
+
 import { and, eq, isNull, sum } from 'drizzle-orm';
 
 import { db } from '../db/client';
@@ -42,23 +44,25 @@ export async function readUpload(request: Request) {
   return bytes;
 }
 
-/** Stores an encrypted file for the listed devices. The server can't open it: the key is in the E2E message. */
-export async function storeAttachment(
-  uploaderUserId: string,
-  recipientDeviceIds: string[],
-  bytes: Uint8Array,
-) {
+/** The checks before any byte is kept: attachments on, the recipients are family, and the size cap. */
+async function admit(uploaderUserId: string, recipientDeviceIds: string[]) {
   requireAttachments();
-  if (bytes.length <= ATTACHMENT_OVERHEAD) throw status(400, { error: 'That file is empty' });
   // The family's own limit, if an admin set one lower than the app's cap.
   const rules = await mediaRulesOf(uploaderUserId);
   const cap = Math.min(maxBytesOf(rules) + ATTACHMENT_OVERHEAD, settingsNow().maxUploadBytes);
-  if (bytes.length > cap) {
-    throw status(413, { error: tooLargeMessage(rules) });
-  }
   const deviceIds = [...new Set(recipientDeviceIds)];
   await requireFamilyDevices(uploaderUserId, deviceIds);
+  return { cap, deviceIds, tooLarge: () => status(413, { error: tooLargeMessage(rules) }) };
+}
 
+/** Records the file under the uploader's quota; `write` puts the bytes last, so a failure rolls the rows back. */
+function record(
+  uploaderUserId: string,
+  deviceIds: string[],
+  id: string,
+  size: number,
+  write?: () => Promise<void>,
+) {
   return db.transaction(async (tx) => {
     // Counted under a per-uploader lock, so parallel uploads can't each pass the quota.
     await lockUser(tx, uploaderUserId);
@@ -66,21 +70,56 @@ export async function storeAttachment(
       .select({ total: sum(attachments.size).mapWith(Number) })
       .from(attachments)
       .where(eq(attachments.uploaderUserId, uploaderUserId));
-    if ((pending?.total ?? 0) + bytes.length > MAX_PENDING_BYTES_PER_USER) {
+    if ((pending?.total ?? 0) + size > MAX_PENDING_BYTES_PER_USER) {
       throw status(429, { error: 'Too many files are still waiting to be downloaded' });
     }
-    const [row] = await tx
-      .insert(attachments)
-      .values({ uploaderUserId, size: bytes.length })
-      .returning({ id: attachments.id });
-    const id = row!.id;
+    await tx.insert(attachments).values({ id, uploaderUserId, size });
     await tx
       .insert(attachmentRecipients)
       .values(deviceIds.map((deviceId) => ({ attachmentId: id, deviceId })));
-    // Last, so a failed write rolls the rows back rather than leaving a row with no file.
-    await drivers().files.put(id, bytes);
-    return { id, size: bytes.length };
+    await write?.();
+    return { id, size };
   });
+}
+
+/** Stores an encrypted file for the listed devices. The server can't open it: the key is in the E2E message. */
+export async function storeAttachment(
+  uploaderUserId: string,
+  recipientDeviceIds: string[],
+  bytes: Uint8Array,
+) {
+  const { cap, deviceIds, tooLarge } = await admit(uploaderUserId, recipientDeviceIds);
+  if (bytes.length <= ATTACHMENT_OVERHEAD) throw status(400, { error: 'That file is empty' });
+  if (bytes.length > cap) throw tooLarge();
+  const id = randomUUID();
+  return record(uploaderUserId, deviceIds, id, bytes.length, () => drivers().files.put(id, bytes));
+}
+
+/**
+ * Stores an upload from its request. A files driver that can (`putStream`, the local disk) gets the
+ * body as it arrives, capped while it streams; any other reads it whole first (`readUpload`).
+ */
+export async function storeUpload(
+  uploaderUserId: string,
+  recipientDeviceIds: string[],
+  request: Request,
+) {
+  const { putStream } = drivers().files;
+  if (!putStream || !request.body) {
+    return storeAttachment(uploaderUserId, recipientDeviceIds, await readUpload(request));
+  }
+  const { cap, deviceIds, tooLarge } = await admit(uploaderUserId, recipientDeviceIds);
+  if (Number(request.headers.get('content-length') ?? 0) > cap) throw tooLarge();
+  const id = randomUUID();
+  const size = await putStream.call(drivers().files, id, request.body, cap);
+  if (size === null) throw tooLarge();
+  try {
+    if (size <= ATTACHMENT_OVERHEAD) throw status(400, { error: 'That file is empty' });
+    return await record(uploaderUserId, deviceIds, id, size);
+  } catch (error) {
+    await drivers().files.delete(id);
+    throw error;
+  }
 }
 
 /**
@@ -91,7 +130,7 @@ export async function storeAttachment(
 export async function fetchAttachment(
   deviceId: string,
   id: string,
-): Promise<{ bytes: Uint8Array } | { url: string }> {
+): Promise<{ bytes: Uint8Array | Blob } | { url: string }> {
   const [recipient] = await db
     .select({ fetchedAt: attachmentRecipients.fetchedAt })
     .from(attachmentRecipients)
@@ -103,7 +142,7 @@ export async function fetchAttachment(
   // A store that serves files itself hands out a one-minute link instead of streaming them here.
   const url = await drivers().files.signedUrl?.(id, SIGNED_URL_SECONDS);
   if (url) return { url };
-  const bytes = await drivers().files.get(id);
+  const bytes = (await drivers().files.open?.(id)) ?? (await drivers().files.get(id));
   if (!bytes) throw status(404, { error: 'That file is no longer available' });
   return { bytes };
 }

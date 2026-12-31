@@ -47,7 +47,7 @@ vi.mock('@famic/center/services/password-change.service', () => ({
 }));
 
 setDrivers({ kv: memoryKv });
-await import('../index');
+routes = (await import('../routes')).routes;
 const handle = createHandler(routes);
 
 const signedIn = { user: { id: 'u1', username: 'ann' }, sessionId: 's1', deviceId: 'd1' };

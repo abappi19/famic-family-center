@@ -49,6 +49,14 @@ describe('admin by role', () => {
     expect((await admin('GET', '/health', { token: other.token })).status).toBe(403);
   });
 
+  it('refuses the admin of a second family: only the center’s first family has center admins', async () => {
+    const first = await makeFamily(1);
+    const second = await makeFamily(1);
+    expect(first.members).toHaveLength(1);
+    expect((await admin('GET', '/health', { token: second.members[0]!.token })).status).toBe(403);
+    expect((await admin('GET', '/settings', { token: second.members[0]!.token })).status).toBe(403);
+  });
+
   it('has no slug route', async () => {
     const { members } = await makeFamily(1);
     const reply = await admin('POST', '/slug', {

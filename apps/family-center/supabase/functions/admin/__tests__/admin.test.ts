@@ -40,9 +40,6 @@ vi.mock('@famic/center/services/admin/center-status.service', () => ({
   adminUsage: async () => ({ users: 1 }),
 }));
 vi.mock('@famic/center/services/center-setup.service', () => ({ runCenterSetup: async () => {} }));
-vi.mock('@famic/center/services/admin/registry.service', () => ({
-  registerWithControl: async () => {},
-}));
 vi.mock('@famic/center/services/admin/owner-invite.service', () => ({
   adminFamilyInvite: async () => ({ familyId: 'f1' }),
 }));
@@ -164,7 +161,6 @@ describe('admin', () => {
         })
       ).status,
     ).toBe(200);
-    expect((await call('POST', '/gateway/register', { headers: operator })).status).toBe(200);
     const fam = await call('POST', '/families', { json: { name: 'Home' }, headers: operator });
     expect(await fam.json()).toEqual({ familyId: 'f1' });
     for (const path of ['/health', '/usage', '/audit'])

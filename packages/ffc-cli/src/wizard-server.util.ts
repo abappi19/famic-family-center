@@ -6,6 +6,7 @@ import { log, select } from '@clack/prompts';
 import type { Reach } from './args.util.ts';
 import { cloudVm, ownsIp, publicIp } from './machine.util.ts';
 import { act, answer, check, fail, tag, wizardRun } from './milestone.util.ts';
+import { LITE_PORT } from './lite-files.util.ts';
 import { prepareCaddy } from './reach-caddy.util.ts';
 import { prepareFunnel } from './reach-funnel.util.ts';
 import { prepareTunnel } from './reach-tunnel.util.ts';
@@ -55,8 +56,8 @@ export async function prepareDocker() {
 }
 
 /** Milestone 6 for this machine: Docker, its address, and how phones reach the center. */
-export async function prepareServer(): Promise<{ domain: string; reach: Reach }> {
-  await prepareDocker();
+export async function prepareServer(lite = false): Promise<{ domain: string; reach: Reach }> {
+  if (!lite) await prepareDocker();
   let ip = null as string | null;
   let direct = false;
   await check(2, 'Finding how the internet reaches this machine', async () => {
@@ -76,6 +77,9 @@ export async function prepareServer(): Promise<{ domain: string; reach: Reach }>
     log.warn(
       `${tag(2)} This machine has no public IP, so phones reach it through a tunnel. While it sleeps or is off, your family can't send messages or sync.`,
     );
+  log.info(
+    `${tag(2)} Cloudflare Tunnel needs a domain on a Cloudflare account. Tailscale Funnel needs none.`,
+  );
   const reach = answer(
     await select<Reach>({
       message: `${tag(2)} How phones reach it`,
@@ -104,6 +108,10 @@ export async function prepareServer(): Promise<{ domain: string; reach: Reach }>
       ? await prepareCaddy(ip ?? '')
       : reach === 'tunnel'
         ? await prepareTunnel()
-        : await prepareFunnel();
+        : await prepareFunnel(lite ? LITE_PORT : undefined);
+  if (reach !== 'caddy')
+    log.info(
+      `${tag(2)} A tunnel or Funnel carries no UDP, so there is no relay: calls connect directly, which works on most home networks and not on strict ones.`,
+    );
   return { domain, reach };
 }

@@ -9,6 +9,13 @@ export type FilesDriver = {
   delete(path: string): Promise<void>;
   /** Top-level names whose file is older than `before` (epoch ms). */
   olderThan(before: number): Promise<string[]>;
+  /**
+   * Writes an upload straight from its body, so it never sits in memory whole. Resolves with the
+   * size written, or null (and keeps no file) once the body passes `max`.
+   */
+  putStream?(path: string, body: ReadableStream<Uint8Array>, max: number): Promise<number | null>;
+  /** The file as a lazy Blob, so a download streams from disk instead of loading it whole. */
+  open?(path: string): Promise<Blob | null>;
   /** A short-lived download link, for stores that serve files themselves; null to stream instead. */
   signedUrl?(path: string, seconds: number): Promise<string | null>;
   /** For health: whether the store answers, or null when it has nowhere to put files (no bucket). */
@@ -19,7 +26,11 @@ export type FilesDriver = {
  * Center to device nudges. `topic` comes from `deviceTopic` in `@famic/shared`. A driver that sends
  * over the network returns the send, so an Edge Function can keep the isolate alive until it lands.
  */
-export type PublishDriver = { publish(topic: string, message: object): unknown };
+export type PublishDriver = {
+  publish(topic: string, message: object): unknown;
+  /** Several messages at once, where the driver can send them in one go (one SQL statement). */
+  publishMany?(items: { topic: string; message: object }[]): unknown;
+};
 
 /** Wakes devices that have no open connection. Never throws: a failed push must not fail a send. */
 export type PushDriver = {

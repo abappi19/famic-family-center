@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
 import type { Reach } from './args.util.ts';
+import { DENIED_PEERS, TURN_RELAY_PORTS } from './turn.const.ts';
 
 /** The supabase/supabase commit whose `docker/` folder the server runs; bump it to move Supabase on. */
 export const SUPABASE_DOCKER_REF = '8faa2c4c419810adb1bc8f8afe39e98903702b61';
@@ -99,28 +100,12 @@ ${port ? '' : turnService(domain)}`,
   };
 };
 
-/** The UDP ports coturn relays media on; the provider's firewall opens the same range. */
-export const TURN_RELAY_PORTS = [49160, 49200] as const;
-
-/** Where TURN must never relay to: this host, its private networks and Docker's. */
-const DENIED_PEERS = [
-  '0.0.0.0-0.255.255.255',
-  '10.0.0.0-10.255.255.255',
-  '100.64.0.0-100.127.255.255',
-  '127.0.0.0-127.255.255.255',
-  '169.254.0.0-169.254.255.255',
-  '172.16.0.0-172.31.255.255',
-  '192.168.0.0-192.168.255.255',
-  '::1',
-  'fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
-  'fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
-];
-
 /**
  * coturn for calls, on the host network so the relay range needs no port mapping. Logins are the
  * time-limited ones the center makes from FAMIC_TURN_SECRET (`use-auth-secret`). The image's
  * entrypoint expands `$FAMIC_TURN_SECRET` (from famic.env) and `$(detect-external-ip)`, the public
- * IP a cloud server's 1:1 NAT hides from its interfaces. Its own private address stays allowed as a
+ * IP a cloud server's 1:1 NAT hides from its interfaces; `--external-ip` gives it as public/private so
+ * relays are advertised on the public IP and coturn maps it back to the private one. Its own private address stays allowed as a
  * peer: when both phones need a relay, each one's peer is the other's relay on this same host.
  * ponytail: plain 3478 only, no TLS on 5349; that needs Caddy's certificate and its renewals.
  */
@@ -141,7 +126,7 @@ const turnService = (domain: string) => `  coturn:
       - --listening-port=3478
       - --min-port=${TURN_RELAY_PORTS[0]}
       - --max-port=${TURN_RELAY_PORTS[1]}
-      - --external-ip=$$(detect-external-ip)
+      - --external-ip=$$(detect-external-ip)/$$(hostname -I | awk '{print $$1}')
       - --no-multicast-peers
       - --allowed-peer-ip=$$(hostname -I | awk '{print $$1}')
 ${DENIED_PEERS.map((ip) => `      - --denied-peer-ip=${ip}`).join('\n')}

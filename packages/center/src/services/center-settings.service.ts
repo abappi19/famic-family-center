@@ -26,7 +26,6 @@ export const DEFAULT_SETTINGS: CenterSettings = {
   attachments: true,
   maxUploadBytes: MAX_ATTACHMENT_BYTES + ATTACHMENT_OVERHEAD,
   retentionDays: DEFAULT_RETENTION_DAYS,
-  pushGateway: false,
   allowedOrigins: [WEB_ORIGIN],
   gifs: true,
   linkPreviews: true,
@@ -37,7 +36,29 @@ const FRESH_MS = 30_000;
 let cached: { settings: CenterSettings; at: number } | null = null;
 
 /** The settings as last read; the defaults before the first read. Synchronous for the CORS check. */
-export const settingsNow = (): CenterSettings => cached?.settings ?? DEFAULT_SETTINGS;
+export const settingsNow = (): CenterSettings => withEnv(cached?.settings ?? DEFAULT_SETTINGS);
+
+/**
+ * The operator's limits from the environment over the owner's settings, as a Supabase project's
+ * storage bucket holds them: uploads off, and a cap that settings can lower but not raise. The cap
+ * counts the encrypted file, so it is one MB over the file limit, like the bucket's.
+ */
+// Same object back for the same settings and limits: the descriptor is signed once per settings object.
+let applied: { from: CenterSettings; key: string; to: CenterSettings } | null = null;
+export const withEnv = (s: CenterSettings): CenterSettings => {
+  const key = `${env.uploadsOff}${env.uploadCapMb}`;
+  if (applied?.from === s && applied.key === key) return applied.to;
+  const to = {
+    ...s,
+    attachments: s.attachments && !env.uploadsOff,
+    maxUploadBytes: Math.min(
+      s.maxUploadBytes,
+      env.uploadCapMb ? (env.uploadCapMb + 1) * 1024 * 1024 : Infinity,
+    ),
+  };
+  applied = { from: s, key, to };
+  return to;
+};
 
 /** The Postgres error code, also when Drizzle wraps the driver's error. */
 const codeOf = (error: unknown) => {
@@ -47,7 +68,7 @@ const codeOf = (error: unknown) => {
 
 /** The owner's changes over the defaults, read from the database when the copy is stale. */
 export async function loadSettings(now = Date.now()): Promise<CenterSettings> {
-  if (cached && now - cached.at < FRESH_MS) return cached.settings;
+  if (cached && now - cached.at < FRESH_MS) return withEnv(cached.settings);
   const [row] = await db
     .select()
     .from(centerSettings)
@@ -58,7 +79,7 @@ export async function loadSettings(now = Date.now()): Promise<CenterSettings> {
       throw error;
     });
   cached = { settings: { ...DEFAULT_SETTINGS, ...row?.settings }, at: now };
-  return cached.settings;
+  return withEnv(cached.settings);
 }
 
 /** Saves a change; the next `loadSettings` on this worker sees it at once. */

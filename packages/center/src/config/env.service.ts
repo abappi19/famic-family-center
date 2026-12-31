@@ -17,6 +17,15 @@ export const env = {
   get databaseUrl() {
     return read('DATABASE_URL') ?? read('SUPABASE_DB_URL');
   },
+  /** postgres.js pool size; unset keeps its default (10). The lite center sets 3. */
+  get databasePool() {
+    const pool = Number(read('DATABASE_POOL'));
+    return pool > 0 ? pool : undefined;
+  },
+  /** Running as a Supabase Edge Function, which always has `SUPABASE_URL`. */
+  get edgeFunction() {
+    return !!read('SUPABASE_URL');
+  },
   get databaseSsl() {
     return read('DATABASE_SSL') === 'true';
   },
@@ -64,13 +73,22 @@ export const env = {
   get turnSecret() {
     return read('FAMIC_TURN_SECRET');
   },
+  /** The host a TURN server runs on, when it isn't the center's own (default: the public URL's host). */
+  get turnHost() {
+    return read('FAMIC_TURN_HOST');
+  },
+  /** `off` turns attachments off whatever the owner set; the lite install writes it. */
+  get uploadsOff() {
+    return read('FAMIC_UPLOADS') === 'off';
+  },
+  /** An upload ceiling in MB over the owner's setting; the lite install writes it. */
+  get uploadCapMb() {
+    const mb = Number(read('FAMIC_UPLOAD_CAP'));
+    return mb > 0 ? mb : undefined;
+  },
   /** What a scheduler sends to `POST /internal/retention` as its bearer token. */
   get cronSecret() {
     return read('FAMIC_CRON_SECRET');
-  },
-  /** famic-api's push gateway, for centers that push through it. */
-  get gatewayUrl() {
-    return read('FAMIC_GATEWAY_URL') ?? 'https://famic-api.axonpack.dev';
   },
   /** The one-time token the deploy CLI generated for `POST /admin/api/v1/setup` and `claim`. */
   get setupToken() {

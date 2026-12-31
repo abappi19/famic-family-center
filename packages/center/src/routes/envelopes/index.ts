@@ -2,6 +2,7 @@ import { Elysia } from 'elysia';
 
 import { authMiddleware, requireDevice } from '../../middlewares/auth.middleware';
 import {
+  acknowledgeEnvelopes,
   PULL_LIMIT,
   pendingEnvelopes,
   storeEnvelopes,
@@ -10,6 +11,7 @@ import {
 import { refusedHint } from '../../services/media-rules.service';
 import { ackRoute } from './ack.route';
 import { countRoute } from './count.route';
+import { pullRoute } from './pull.route';
 import { sendEnvelopesBody } from '../../schemas/envelope.schema';
 
 export const envelopeRoutes = new Elysia({ prefix: '/envelopes' })
@@ -24,6 +26,7 @@ export const envelopeRoutes = new Elysia({ prefix: '/envelopes' })
     '/',
     async ({ user, deviceId, body }) => {
       const sender = { userId: user.id, deviceId: requireDevice(deviceId) };
+      if (body.ack?.length) await acknowledgeEnvelopes(sender.deviceId, body.ack);
       // Answered 200 with nothing stored, not an error: an app from before family rules would
       // otherwise retry it forever and hold up every message after it in that chat.
       const refused = await refusedHint(user.id, body.hint);
@@ -33,4 +36,5 @@ export const envelopeRoutes = new Elysia({ prefix: '/envelopes' })
     { body: sendEnvelopesBody },
   )
   .use(ackRoute)
+  .use(pullRoute)
   .use(countRoute);

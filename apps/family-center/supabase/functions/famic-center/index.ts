@@ -1,20 +1,6 @@
-import { FAMIC_CENTER_PATH } from '@famic/center/consts/center.const';
-import { centerDescriptor } from '@famic/center/services/descriptor.service';
-import { status } from '@famic/center/utils/http-error.util';
+// Its own function, because a join link names `<url>/functions/v1` and a device reads this path
+// there before it knows the `api` address. `api` serves these routes too.
+import { serve } from '../_shared/runtime';
+import { routes } from './routes';
 
-import { route } from '../_shared/handler';
-import { endpoints, serve } from '../_shared/runtime';
-
-/** The signed descriptor, at `<api>/famic-center` (D22): a function name can't start with a dot. */
-serve([
-  route({
-    method: 'GET',
-    path: FAMIC_CENTER_PATH,
-    handle: async ({ set }) => {
-      const descriptor = await centerDescriptor(endpoints);
-      if (!descriptor) throw status(404, { error: 'This center has no key yet' });
-      set.headers['cache-control'] = 'public, max-age=300';
-      return descriptor;
-    },
-  }),
-]);
+serve(routes);

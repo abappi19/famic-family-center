@@ -43,6 +43,21 @@ async function dropOldest(deviceId: string, where: SQL | undefined, excess: numb
   if (lost) dropped.set(deviceId, (dropped.get(deviceId) ?? 0) + lost);
 }
 
+/** The waiting cap is counted at most this often per device; a burst past it waits that long. */
+export const CAP_CHECK_MS = 60_000;
+// ponytail: per process, so each Edge Function instance counts on its own; the cap may apply up to
+// a minute late, which is the trade the user chose for two fewer queries per send.
+const capChecked = new Map<string, number>();
+
+/** The devices whose waiting cap is due a count now, marked as counted. */
+function capDue(deviceIds: string[], now = Date.now()) {
+  return deviceIds.filter((id) => {
+    if (now - (capChecked.get(id) ?? 0) < CAP_CHECK_MS) return false;
+    capChecked.set(id, now);
+    return true;
+  });
+}
+
 async function dropOverflow(senderUserId: string, deviceIds: string[]) {
   const mine = await db
     .select({ deviceId: envelopes.recipientDeviceId, n: count() })
@@ -110,11 +125,13 @@ export async function storeEnvelopes(
     )
     .returning();
 
-  later(
-    dropOverflow(sender.userId, deviceIds).catch((error) =>
-      console.warn('Waiting cap failed', error instanceof Error ? error.message : ''),
-    ),
-  );
+  const due = capDue(deviceIds);
+  if (due.length)
+    later(
+      dropOverflow(sender.userId, due).catch((error) =>
+        console.warn('Waiting cap failed', error instanceof Error ? error.message : ''),
+      ),
+    );
   await onEnvelopesStored(
     stored,
     { senderUserId: sender.userId, notify, hint, family, wake },
@@ -147,6 +164,17 @@ export async function acknowledgeEnvelopes(deviceId: string, ids: string[]) {
     .where(and(eq(envelopes.recipientDeviceId, deviceId), inArray(envelopes.id, ids)))
     .returning({ id: envelopes.id });
   return deleted.length;
+}
+
+/**
+ * `POST /envelopes/pull`: acknowledges `ack`, then answers the next page as `GET /envelopes` does,
+ * so a pull of n pages costs n + 1 requests instead of 2n.
+ */
+export async function pullPage(deviceId: string, ack: string[] = []) {
+  await acknowledgeEnvelopes(deviceId, ack);
+  const rows = await pendingEnvelopes(deviceId);
+  // How many were dropped past the cap; the client says so in the thread.
+  return { envelopes: rows, hasMore: rows.length === PULL_LIMIT, dropped: takeDropped(deviceId) };
 }
 
 /** Messages waiting for this device that someone should hear about, for a badge without a pull. */

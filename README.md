@@ -4,6 +4,8 @@ A family center is the small server a family's Famic apps talk to. It holds the 
 
 ## Set one up
 
+New to this, or no Supabase account yet? Follow [the step-by-step setup guide](docs/setup.md).
+
 On a Linux or macOS machine:
 
 ```
@@ -20,6 +22,7 @@ The installer checks curl and tar, installs Bun if it's missing, downloads the l
 
   Behind a router (no public IP) the tunnel and Funnel are the only choices, and the family can't send messages or sync while the machine sleeps. Guide: [apps/family-center/docs/server.md](apps/family-center/docs/server.md).
 
+- **A small Linux server (under 1.5 GB of memory)** gets the lite center: the installer downloads the lite release instead, and `ffc` sets up Postgres, Caddy and coturn without Docker. It fits a 512 MB VPS. `FFC_LITE=0` before `bash` asks for the full one. Guide: [server.md, the lite center](apps/family-center/docs/server.md#the-lite-center).
 - **A VPS you can SSH into.** `ffc` checks it can log in with your key, shows the server's system and CPUs, and runs the same install line there. Its questions come up in your terminal.
 
 It ends with the owner invite as a QR code and a link. Open it on your phone in Famic. Whoever uses it first becomes the family's owner.
@@ -40,13 +43,7 @@ Run the same line again where you set the center up. It downloads the newest rel
 
 ## Without the installer
 
-From an unpacked release: `bun ffc.js` (or `bun ffc.js --help` for the flags). From a checkout, for development:
-
-```
-bun install
-bun packages/ffc-cli/src/cli.ts                 # the questions
-bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
-```
+The install line is the only way to set up or update a center. To try the questions from a checkout, run `bun install`, then `bun packages/ffc-cli/src/cli.ts`.
 
 ## What's here
 
@@ -54,6 +51,7 @@ bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
 | -------------------- | ---------------------------------------------------------------------------- | -------- |
 | `packages/center`    | `@famic/center`: the API, its services, the Drizzle schema and migrations    | AGPL-3.0 |
 | `apps/family-center` | The Supabase host: one Edge Function per API path, SQL migrations, config    | AGPL-3.0 |
+| `apps/center-lite`   | The lite center: the core in one process, for servers under 1.5 GB           | AGPL-3.0 |
 | `packages/ffc-cli`   | `ffc`, the setup and update command                                          | AGPL-3.0 |
 | `packages/crypto`    | `@famic/crypto`: key checks, the center's key, link sealing, media rules     | MIT      |
 | `packages/shared`    | `@famic/shared`: the center contracts and the split, budget and summary math | MIT      |
@@ -61,7 +59,7 @@ bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
 
 Everything it does, as a checklist: [docs/features.md](docs/features.md). How the pieces fit, and the files the apps keep their own copy of: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-`bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything. CI runs the same on every pull request. `scripts/release.sh <version>` tags a release, and the release workflow runs the checks, builds the tarball with `scripts/pack.sh` and publishes the GitHub release with it.
+`bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything. CI runs the same on every pull request. `scripts/release.sh <version>` tags a release, and the release workflow runs the checks, builds the tarball with `scripts/pack.sh` and publishes the GitHub release with it. `scripts/release.sh <version> --lite` does the same for the lite center.
 
 ## Licences
 

@@ -1,4 +1,7 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+
+import { db } from '../db/client';
 
 import { postgresKv } from '../drivers/kv/postgres-kv.driver';
 import { BUDGETS } from '../services/rate-budget.const';
@@ -23,6 +26,13 @@ describe('postgres limiter', () => {
     ]);
     // `by: 0` reads without spending.
     expect(await hit('a:1', 100, 0)).toEqual([{ count: 1, resetAt: 5000 }]);
+  });
+
+  it('keeps its counters in an unlogged table', async () => {
+    const result = (await db.execute(
+      sql`select relpersistence from pg_class where relname = 'rate_limits'`,
+    )) as unknown as { rows: { relpersistence: string }[] };
+    expect(result.rows[0]?.relpersistence).toBe('u');
   });
 
   it('loses no hit when many land at once', async () => {

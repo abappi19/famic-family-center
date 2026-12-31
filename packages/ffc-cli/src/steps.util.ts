@@ -7,6 +7,7 @@ import {
   accessToken,
   disableAuthSignup,
   ensureRealtimeKey,
+  poolerUrl,
   projectRegion,
 } from './hosted-key.util.ts';
 import { ensureLocalSigningKey } from './local-keys.util.ts';
@@ -14,10 +15,30 @@ import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { restartLocalServe } from './local-serve.util.ts';
 import { printOwnerInvite, reserveOwnerInvite, waitForHealth } from './owner-invite.util.ts';
 import { type Cmd, output, supabase } from './run.util.ts';
-import { SECRETS, SETUP_TOKEN, trustProxy } from './secrets.const.ts';
+import { SECRETS, SETUP_TOKEN, trustProxy, TURN_HOST, TURN_SECRET } from './secrets.const.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { stage } from './stage.util.ts';
 import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
+
+/** One-path functions that older releases deployed and `api` replaced; an update deletes them. */
+export const RETIRED_FUNCTIONS = [
+  'admin',
+  'attachments',
+  'auth',
+  'calls',
+  'devices',
+  'envelopes',
+  'families',
+  'gifs',
+  'health',
+  'internal',
+  'link-preview',
+  'link-requests',
+  'me',
+  'sharing',
+  'users',
+  'v1',
+];
 
 export type Step = { title: string; cmd?: Cmd; note?: string; run: () => void | Promise<void> };
 
@@ -107,9 +128,18 @@ export function deploySteps(c: Context, log = console.log): Step[] {
         ...resolveSecrets(have, c.centerUrl),
         TRUST_PROXY: trustProxy(c.local ? 'local' : 'hosted'),
       };
+      // The relay the wizard asked about is kept as typed; resolveSecrets only knows the made ones.
+      if (!c.local) for (const n of [TURN_HOST, TURN_SECRET]) if (have[n]) values[n] = have[n];
       // Devices send it as `x-region`, so the functions run next to the database, not the caller.
       const token = c.local ? null : accessToken();
       if (token) values.FAMIC_FUNCTION_REGION = await projectRegion(c.ref as string, token);
+      // The functions reach the database through the transaction pooler. Without the password the
+      // project keeps the DATABASE_URL it has (or Supabase's own SUPABASE_DB_URL).
+      const password = c.env.SUPABASE_DB_PASSWORD;
+      if (token && password) {
+        values.DATABASE_URL = await poolerUrl(c.ref as string, password, token);
+        values.DATABASE_SSL = 'true';
+      }
       writeEnvFile(c.secretsFile, values);
       if (!c.local) await sh(setSecrets);
     },
@@ -192,6 +222,21 @@ export function deploySteps(c: Context, log = console.log): Step[] {
       log('Kept the cron secret the project has; leaving the Vault entry as it is.');
     },
   });
+  if (!c.local && !c.server)
+    add({
+      // After the Vault step: the cron job calls `api` now, not the `internal` function.
+      title: `Delete the older one-path functions this release no longer ships (${RETIRED_FUNCTIONS.join(', ')}), if the project has them`,
+      cmd: at(['functions', 'delete', '<name>']),
+      note: 'a function the project never had is skipped',
+      run: async () => {
+        for (const name of RETIRED_FUNCTIONS)
+          try {
+            await sh(at(['functions', 'delete', name]));
+          } catch (e) {
+            if (!/not found|does not exist|404/i.test((e as Error).message)) throw e;
+          }
+      },
+    });
   add({
     title: 'Enable row level security on every app table',
     cmd: q('rls.sql'),
@@ -242,19 +287,19 @@ export function prepareSteps(c: Context, keyChanged = (_changed: boolean) => {})
 export function inviteStep(c: Context, setupToken: () => string, log = console.log): Step[] {
   return [
     {
-      title: `Check the center answers at ${c.centerUrl}`,
-      note: `GET ${c.centerUrl}/health`,
+      title: `Check the center answers at ${c.centerApi}`,
+      note: `GET ${c.centerApi}/health`,
       run: async () => {
-        if (!(await waitForHealth(c.centerUrl)))
-          throw new Error(`${c.centerUrl}/health does not answer.`);
+        if (!(await waitForHealth(c.centerApi)))
+          throw new Error(`${c.centerApi}/health does not answer.`);
       },
     },
     {
       title: `Reserve the owner invite for "${c.name}" with the setup token, and print its link and QR`,
-      note: `POST ${c.centerUrl}/admin/api/v1/families`,
+      note: `POST ${c.centerApi}/admin/api/v1/families`,
       run: async () => {
         log(`\nCenter URL:   ${c.centerUrl}`);
-        await printOwnerInvite(await reserveOwnerInvite(c.centerUrl, setupToken(), c.name), log);
+        await printOwnerInvite(await reserveOwnerInvite(c.centerApi, setupToken(), c.name), log);
       },
     },
   ];

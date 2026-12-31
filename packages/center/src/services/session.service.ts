@@ -85,18 +85,55 @@ const LAST_SEEN_STALE_MS = 5 * 60_000;
 export type Auth = { user: PublicUser; sessionId: string; deviceId: string | null };
 
 /**
- * The session behind a bearer token, or 401 with the bodies the app knows. Costs one query: "last
- * active" in the device list is written only once the value `findSession` read is stale, and the
- * WHERE still guards two requests racing the same minute.
+ * How long a read (`GET`) may reuse the session this process last read for its token. The trade,
+ * the user's call: a session revoked through another process still reads for up to this long.
  */
-export async function authenticate(token: string | undefined): Promise<Auth> {
-  const found = token ? await findSession(token) : null;
+export const SESSION_CACHE_MS = 30_000;
+type Found = NonNullable<Awaited<ReturnType<typeof findSession>>>;
+const cache = new Map<string, { found: Found; at: number }>();
+
+/** Drops every copy this process holds for a person, so a revoked session stops reading at once. */
+export function forgetCachedSessions(userId: string) {
+  for (const [key, hit] of cache) if (hit.found.user.id === userId) cache.delete(key);
+}
+
+/** Reads the session, or reuses this process's copy when `cached` and it is fresh. */
+async function sessionFor(token: string, cached: boolean, now = Date.now()) {
+  const key = hashToken(token);
+  const hit = cache.get(key);
+  if (cached && hit && now - hit.at < SESSION_CACHE_MS) return hit.found;
+  const found = await findSession(token, now);
+  if (!found) return cache.delete(key) && null;
+  if (!cached) {
+    // A write may change the person or their sessions (sign-out, a removed device, a new name):
+    // every copy of theirs here is dropped, so the next read sees the change.
+    for (const [k, v] of cache) if (v.found.user.id === found.user.id) cache.delete(k);
+    return found;
+  }
+  // ponytail: cleared when full rather than evicting the oldest; a process sees few tokens.
+  if (cache.size >= 1000) cache.clear();
+  cache.set(key, { found, at: now });
+  return found;
+}
+
+/**
+ * The session behind a bearer token, or 401 with the bodies the app knows. Costs one query, or none
+ * for a read (`cached`) within `SESSION_CACHE_MS` of the last: "last active" in the device list is
+ * written only once the value read is stale, and the WHERE still guards two requests racing the
+ * same minute.
+ */
+export async function authenticate(
+  token: string | undefined,
+  { cached = false }: { cached?: boolean } = {},
+): Promise<Auth> {
+  const found = token ? await sessionFor(token, cached) : null;
   if (!found) throw status(401, { error: 'Sign in again' });
   const code = companionProblem(found);
   if (code) throw status(401, { error: COMPANION_ERRORS[code], code });
 
   const { deviceId } = found.session;
   if (deviceId && Date.now() - (found.deviceLastSeenAt?.getTime() ?? 0) > LAST_SEEN_STALE_MS) {
+    found.deviceLastSeenAt = new Date();
     void db
       .update(devices)
       .set({ lastSeenAt: sql`now()` })

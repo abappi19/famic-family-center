@@ -61,3 +61,18 @@ export async function realtimeTrustsKey(
     });
   });
 }
+
+/** Whether the lite center's `/ws` socket opens at its public address; null when it doesn't answer. */
+export function wsOpens(apiUrl: string): Promise<true | null> {
+  const socket = new WebSocket(`${apiUrl.replace(/^http/, 'ws')}/ws`);
+  return new Promise((resolve) => {
+    const done = (value: true | null) => {
+      clearTimeout(timer);
+      socket.close();
+      resolve(value);
+    };
+    const timer = setTimeout(() => done(null), 10_000);
+    socket.addEventListener('error', () => done(null));
+    socket.addEventListener('open', () => done(true));
+  });
+}

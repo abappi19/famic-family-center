@@ -6,6 +6,9 @@ import { confirm, intro, log, outro, select, spinner, text } from '@clack/prompt
 import { checkName, type Options, type Reach } from './args.util.ts';
 import { ffcHome } from './context.util.ts';
 import { deploy } from './deploy.util.ts';
+import { editionFor, type Edition } from './edition.util.ts';
+import { savedLite } from './lite-steps.util.ts';
+import { has } from './machine.util.ts';
 import { answer, check, fail, fromInstaller, tag, wizardRun } from './milestone.util.ts';
 import { output } from './run.util.ts';
 import type { Step } from './steps.util.ts';
@@ -13,10 +16,16 @@ import { prepareDocker, prepareServer } from './wizard-server.util.ts';
 import { viaSsh } from './wizard-ssh.util.ts';
 import { prepareSupabase } from './wizard-supabase.util.ts';
 
-type Target = { server: true; domain: string; reach: Reach } | { server: false; ref: string };
+type Target =
+  | { server: true; domain: string; reach: Reach; edition: Edition }
+  | { server: false; ref: string };
 
 const centerUrl = (t: Target) =>
-  t.server ? `https://${t.domain}/functions/v1` : `https://${t.ref}.supabase.co/functions/v1`;
+  !t.server
+    ? `https://${t.ref}.supabase.co/functions/v1`
+    : t.edition === 'lite'
+      ? `https://${t.domain}`
+      : `https://${t.domain}/functions/v1`;
 const where = (t: Target) => (t.server ? t.domain : `Supabase project ${t.ref}`);
 
 /** The center's name, when one already answers at that address. */
@@ -42,8 +51,10 @@ function savedTargets(): Target[] {
     const stack = readFileSync(env, 'utf8');
     const url = /^SUPABASE_PUBLIC_URL=https:\/\/(.+)$/m.exec(stack)?.[1];
     const reach = (/^FAMIC_REACH=(\w+)$/m.exec(stack)?.[1] ?? 'caddy') as Reach;
-    if (url) found.push({ server: true, domain: url, reach });
+    if (url) found.push({ server: true, domain: url, reach, edition: 'full' });
   }
+  const lite = savedLite();
+  if (lite) found.push({ server: true, ...lite, edition: 'lite' });
   return found;
 }
 
@@ -83,7 +94,11 @@ export async function wizard(here: string, dry = false) {
           label: `Update ${names[i] ? `"${names[i]}"` : 'the center'} at ${where(t)}`,
         })),
         { value: 'supabase', label: 'A Supabase project', hint: 'the free plan works' },
-        { value: 'server', label: 'This machine', hint: 'self-hosted Supabase in Docker' },
+        {
+          value: 'server',
+          label: 'This machine',
+          hint: 'the lite center under 1.5 GB of memory, else Supabase in Docker',
+        },
         { value: 'ssh', label: 'A VPS I can SSH into', hint: 'runs this same setup there' },
       ],
     }),
@@ -92,12 +107,30 @@ export async function wizard(here: string, dry = false) {
   if (picked === 'ssh') return viaSsh();
   let target: Target;
   if (picked === 'supabase') target = { server: false, ref: await prepareSupabase(process.env) };
-  else if (picked === 'server') target = { server: true, ...(await prepareServer()) };
-  else {
+  else if (picked === 'server') {
+    let edition = 'full' as Edition;
+    await check(1, 'Checking this machine', () => {
+      const choice = editionFor();
+      edition = choice.edition;
+      return choice.reason;
+    });
+    target = { server: true, edition, ...(await prepareServer(edition === 'lite')) };
+  } else {
     target = picked;
-    if (target.server) await prepareDocker();
-    else await prepareSupabase(process.env, target.ref);
+    if (!target.server) await prepareSupabase(process.env, target.ref);
+    else if (target.edition === 'full') await prepareDocker();
   }
+  // Lite: about 40 MB back on a cloud image, asked once per run.
+  const trim =
+    target.server &&
+    target.edition === 'lite' &&
+    has('snap') &&
+    answer(
+      await confirm({
+        message: `${tag(2)} Turn off snapd and the SSM agent to free about 40 MB? The center doesn't use them.`,
+        initialValue: true,
+      }),
+    );
 
   let existing: string | null = null;
   await check(2, `Looking for a center at ${where(target)}`, async () => {
@@ -129,6 +162,8 @@ export async function wizard(here: string, dry = false) {
     server: target.server,
     domain: target.server ? target.domain : undefined,
     reach: target.server ? target.reach : 'caddy',
+    edition: target.server ? target.edition : undefined,
+    trim,
     ref: target.server ? undefined : target.ref,
     name,
     uploads: 'on',

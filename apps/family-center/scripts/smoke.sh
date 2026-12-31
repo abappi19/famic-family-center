@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Smoke test for the family-center functions over HTTP, run against `ffc deploy --local`.
+# Smoke test for the family-center functions over HTTP, run against `bun run dev deploy --local`.
 # Usage: scripts/smoke.sh [base URL]. Needs curl, jq and bun (bun makes the signed device keys).
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-B=${1:-http://127.0.0.1:54321/functions/v1}
+B=${1:-http://127.0.0.1:54321/functions/v1/api}
 secrets=$here/.local-secrets.env
 secret() { grep "^$1=" "$secrets" | cut -d= -f2-; }
 run=$(date +%s)

@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import type { Options } from './args.util.ts';
+import { litePaths } from './lite-files.util.ts';
 import { localEnv } from './run.util.ts';
 
 export type Context = Options & {
@@ -13,8 +14,10 @@ export type Context = Options & {
   functionNames: string[];
   buildScript: string;
   apiUrl: string;
-  /** The app's API: one function per top-level path under it (`<api>/auth/login` is `auth`). */
+  /** The address a join link carries: the lite center's root, or Supabase's `<url>/functions/v1`. */
   centerUrl: string;
+  /** Where the API answers: `centerUrl`, or `<centerUrl>/api` on Supabase, whose `api` function serves every path. */
+  centerApi: string;
   cronUrl: string;
   /** A temp copy of the project the Supabase CLI runs in. */
   staged: string;
@@ -27,15 +30,25 @@ export type Context = Options & {
 
 /** The installer's folder (`install.sh` sets FFC_HOME): the releases, the server, the keys. */
 export const ffcHome = () => process.env.FFC_HOME ?? join(homedir(), 'famic-center');
+/** Where the lite center keeps its releases, keys, files and backups. */
+export const liteHome = () => join(ffcHome(), 'lite');
 
 export function makeContext(o: Options, here: string, staged: string): Context {
-  const pkgRoot = [
+  const found = [
     // A release: ffc.js with supabase/ and drizzle/ beside it.
     join(here, 'supabase'),
     join(here, '..', 'supabase'),
     join(here, '..', '..', '..', 'apps', 'family-center', 'supabase'),
   ].find(existsSync);
-  if (!pkgRoot) throw new Error('Cannot find the supabase folder.');
+  const lite = o.server && o.edition === 'lite';
+  // The lite download holds ffc.js and the center binary only.
+  if (!found && !lite)
+    throw new Error(
+      existsSync(join(here, 'famic-center'))
+        ? 'This is the lite download, which sets up the lite center only. Run the install line with FFC_LITE=0 for the full one.'
+        : 'Cannot find the supabase folder.',
+    );
+  const pkgRoot = found ?? join(here, 'supabase');
   const projectDir = dirname(pkgRoot);
   const drizzleDir = [
     o.drizzle && resolve(o.drizzle),
@@ -49,7 +62,9 @@ export function makeContext(o: Options, here: string, staged: string): Context {
       ? `https://${o.domain}`
       : `https://${o.ref}.supabase.co`;
   const serverDir = join(ffcHome(), 'server');
-  const centerUrl = `${apiUrl}/functions/v1`;
+  // The lite center serves the API at the root; Supabase serves it under /functions/v1.
+  const centerUrl = lite ? apiUrl : `${apiUrl}/functions/v1`;
+  const centerApi = lite ? centerUrl : `${centerUrl}/api`;
   return {
     ...o,
     pkgRoot,
@@ -67,21 +82,24 @@ export function makeContext(o: Options, here: string, staged: string): Context {
     buildScript: join(projectDir, 'build.ts'),
     apiUrl,
     centerUrl,
+    centerApi,
     // pg_cron runs inside the database container, which reaches the API through kong.
     cronUrl: o.local
-      ? 'http://supabase_kong_family-center:8000/functions/v1'
+      ? 'http://supabase_kong_family-center:8000/functions/v1/api'
       : o.server
-        ? 'http://kong:8000/functions/v1'
-        : centerUrl,
+        ? 'http://kong:8000/functions/v1/api'
+        : centerApi,
     staged,
     // Beside the project, unless FFC_HOME says where (the installer keeps them out of its checkout,
     // which an update replaces).
-    secretsFile: o.server
-      ? join(serverDir, 'famic.env')
-      : join(
-          process.env.FFC_HOME ?? projectDir,
-          o.local ? '.local-secrets.env' : `.hosted-${o.ref}.env`,
-        ),
+    secretsFile: lite
+      ? litePaths(liteHome()).env
+      : o.server
+        ? join(serverDir, 'famic.env')
+        : join(
+            process.env.FFC_HOME ?? projectDir,
+            o.local ? '.local-secrets.env' : `.hosted-${o.ref}.env`,
+          ),
     serverDir,
     env: o.local ? localEnv() : process.env,
   };

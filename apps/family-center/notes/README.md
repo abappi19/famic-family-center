@@ -7,9 +7,11 @@ Connected to: [@famic/center](../../../packages/center/notes/center.md) (the cod
 [ffc-cli](../../../packages/ffc-cli/notes/README.md) (deploys it), the web
 [console](../../web/notes/console.md).
 
-- [x] One Edge Function per API path (auth, devices, envelopes, families, invites, attachments,
-      gifs, link previews, calls, sharing, me, users, admin, health, the descriptor), bundled by
-      `build.ts`
+- [x] `api`, one Edge Function with every route, bundled by `build.ts`: the descriptor's
+      `endpoints.api` is `<url>/functions/v1/api`, so an app warms one function
+- [x] `famic-center` (the descriptor) and `invites` (the invite preview) stay as their own functions,
+      because a join link names `<url>/functions/v1` and a device reads them there first
+- [x] An update deletes the 16 one-path functions older releases deployed
 - [x] A local stack on the Mac: `scripts/local.sh up` starts Supabase on Podman and serves the
       functions; `down` stops them and keeps the data ([local.md](../docs/local.md))
 - [x] A smoke check over HTTP against a running local center, owner invite included

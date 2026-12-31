@@ -29,7 +29,7 @@ import {
 } from './server-files.util.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
-import { inviteStep, prepareSteps, type Step } from './steps.util.ts';
+import { inviteStep, prepareSteps, RETIRED_FUNCTIONS, type Step } from './steps.util.ts';
 
 const FRONT = {
   caddy: ' and Caddy, which gets the certificate',
@@ -37,11 +37,13 @@ const FRONT = {
   funnel: ', with the gateway on 127.0.0.1:8000 for Funnel',
 };
 
-const REACH_FIX = {
+/** What to check when the center doesn't answer at its public address; `logs` is how to read the tunnel's. */
+export const REACH_FIX = {
   caddy: (d: string) => `Check that ${d} points at this server and ports 80 and 443 are open.`,
-  tunnel: (d: string) =>
-    `Check the tunnel: docker logs ${COMPOSE_PROJECT}-cloudflared-1, and that ${d} routes to it in Cloudflare.`,
-  funnel: () => 'Check Funnel with tailscale funnel status: it should proxy to 127.0.0.1:8000.',
+  tunnel: (d: string, logs = `docker logs ${COMPOSE_PROJECT}-cloudflared-1`) =>
+    `Check the tunnel: ${logs}, and that ${d} routes to it in Cloudflare.`,
+  funnel: () =>
+    'Check Funnel with tailscale funnel status: it should proxy to the center on 127.0.0.1.',
 };
 
 export const DOCKER_INSTALL = 'curl -fsSL https://get.docker.com | sudo sh';
@@ -178,6 +180,8 @@ export function serverSteps(c: Context, log = console.log): Step[] {
     {
       title: `Copy the functions (${c.functionNames.join(', ')}) into volumes/functions`,
       run: () => {
+        for (const name of RETIRED_FUNCTIONS)
+          rmSync(join(dir, 'volumes', 'functions', name), { recursive: true, force: true });
         for (const name of c.functionNames) {
           const to = join(dir, 'volumes', 'functions', name);
           mkdirSync(to, { recursive: true });

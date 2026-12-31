@@ -16,10 +16,10 @@ const json = (...args: string[]) => {
 };
 
 /**
- * Tailscale Funnel to the gateway on localhost: logged in, Funnel allowed for this machine, and the
+ * Tailscale Funnel to `target` (the gateway, or the lite center) on localhost: logged in, Funnel allowed for this machine, and the
  * first Funnel port nothing else serves on. Returns `<machine>.ts.net[:port]`.
  */
-export async function prepareFunnel(): Promise<string> {
+export async function prepareFunnel(target = GATEWAY_PORT): Promise<string> {
   let name = '';
   await check(2, 'Checking Tailscale', () => {
     const status = json('status');
@@ -38,10 +38,10 @@ export async function prepareFunnel(): Promise<string> {
       );
     return `Logged in as ${name}, Funnel allowed`;
   });
-  const local = await portUser(GATEWAY_PORT);
+  const local = target === GATEWAY_PORT ? await portUser(target) : null;
   if (local)
     fail(
-      `Port ${GATEWAY_PORT} is in use by ${local}: the center's gateway listens there for Funnel. Stop it or pick Cloudflare Tunnel, then run the same line again.`,
+      `Port ${target} is in use by ${local}: the center's gateway listens there for Funnel. Stop it or pick Cloudflare Tunnel, then run the same line again.`,
     );
   // A port another Serve or Funnel already uses is left alone.
   const used = Object.keys(json('serve', 'status')?.TCP ?? {}).map(Number);
@@ -54,7 +54,7 @@ export async function prepareFunnel(): Promise<string> {
     2,
     `Turning on Funnel: https://${name}${port === 443 ? '' : `:${port}`} to the center`,
     'tailscale',
-    ['funnel', '--bg', `--https=${port}`, `http://127.0.0.1:${GATEWAY_PORT}`],
+    ['funnel', '--bg', `--https=${port}`, `http://127.0.0.1:${target}`],
   );
   if (!ok)
     fail(

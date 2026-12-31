@@ -1,10 +1,6 @@
 import { parseArgs } from 'node:util';
 
-export const USAGE = `usage: ffc                (asks where the center runs, then sets it up or updates it)
-       ffc deploy [--project-ref <ref> | --server [--domain <host>] [--reach caddy|tunnel|funnel] | --local [--api-url <url>]] --name <family name>
-  [--uploads on|off] [--upload-cap <MB>] [--drizzle <dir>] [--dry-run] [--yes]
-       ffc local-keys
-       ffc --dry-run      (the questions and checks, printing what it would change)`;
+import type { Edition } from './edition.util.ts';
 
 export type Options = {
   command: 'deploy' | 'local-keys';
@@ -17,6 +13,13 @@ export type Options = {
    * Cloudflare Tunnel or Tailscale Funnel that the wizard set up for `domain`.
    */
   reach: Reach;
+  /**
+   * With --server: the one-process lite center (Postgres, Caddy and coturn from apt) or the full
+   * Supabase stack in Docker. Unset: the one this server already runs, else picked from its memory.
+   */
+  edition?: Edition;
+  /** Lite: turn off snapd and the SSM agent for memory (the wizard asks; `--yes` says yes). */
+  trim?: boolean;
   /** With --local: the address phones reach the stack at (join links and QR codes carry it). */
   apiUrl?: string;
   ref?: string;
@@ -54,6 +57,7 @@ export function parseOptions(args: string[]): Options {
       server: { type: 'boolean' },
       domain: { type: 'string' },
       reach: { type: 'string', default: 'caddy' },
+      edition: { type: 'string' },
       'api-url': { type: 'string' },
       name: { type: 'string' },
       uploads: { type: 'string', default: 'on' },
@@ -71,6 +75,8 @@ export function parseOptions(args: string[]): Options {
     throw new Error('--domain goes with --server and is a host name, like family.example.com.');
   if (!['caddy', 'tunnel', 'funnel'].includes(o.reach) || (o.reach !== 'caddy' && !o.domain))
     throw new Error('--reach is caddy, tunnel or funnel; tunnel and funnel need --domain.');
+  if (o.edition && (!o.server || !['lite', 'full'].includes(o.edition)))
+    throw new Error('--edition goes with --server and is lite or full.');
   if (o['api-url'] && (!o.local || !/^https?:\/\/[^/]+$/.test(o['api-url'])))
     throw new Error('--api-url goes with --local and looks like https://host[:port], no path.');
   if (o.uploads !== 'on' && o.uploads !== 'off') throw new Error('--uploads takes on or off.');
@@ -87,6 +93,8 @@ export function parseOptions(args: string[]): Options {
     server: !!o.server,
     domain: o.domain,
     reach: o.reach as Reach,
+    edition: o.edition as Edition | undefined,
+    trim: !!o.yes,
     apiUrl: o['api-url'],
     ref: o['project-ref'],
     name,
