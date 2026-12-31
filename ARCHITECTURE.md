@@ -74,6 +74,8 @@ The center and the apps each keep their own copy of these files. Paths are the s
 | `packages/shared/src/center/join-link.util.ts`                     | same                                                                 |
 | `packages/shared/src/center/reserved-name.util.ts`                 | same                                                                 |
 
+`packages/shared/src/__tests__/contract-copies.test.ts`, the same file in both repos, pins a hash of each full copy and the values of the partial ones, so a change on one side fails the tests until the other side matches.
+
 `packages/shared/src/center/control-api.type.ts` and `gateway.type.ts` exist only here.
 
 ## Versioning
