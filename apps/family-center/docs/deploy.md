@@ -32,17 +32,16 @@ The dry run lists every step and command and changes nothing. The second command
 
 ## Options
 
-| Option                         | Meaning                                                                                                                                                  |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--project-ref <ref>`          | The project to deploy to.                                                                                                                                |
-| `--local`                      | Deploy to the local stack instead (see [local.md](local.md)). No link, no access token.                                                                  |
-| `--name <name>`                | The family's name, 1 to 80 characters, never "Famic". The center takes it as its own name. Asked for when left out (an error when there is no terminal). |
-| `--uploads on\|off`            | Create the `famic-attachments` bucket (default) or leave it out. Turning it off removes an empty one.                                                    |
-| `--upload-cap <MB>`            | Largest attachment, 1 to 49 (default 25).                                                                                                                |
-| `--drizzle <dir>`              | Where the app's SQL migrations are. Defaults to `packages/center/drizzle/migrations`.                                                                    |
-| `--fcm-service-account <path>` | The Firebase service account key (JSON) for push, see [Push](#push). Given once, then kept.                                                              |
-| `--dry-run`                    | Print every step and command, change nothing.                                                                                                            |
-| `--yes`                        | Answer the Supabase CLI's own confirmations, for runs with no one at the terminal. The questions turn it on.                                             |
+| Option                | Meaning                                                                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--project-ref <ref>` | The project to deploy to.                                                                                                                                |
+| `--local`             | Deploy to the local stack instead (see [local.md](local.md)). No link, no access token.                                                                  |
+| `--name <name>`       | The family's name, 1 to 80 characters, never "Famic". The center takes it as its own name. Asked for when left out (an error when there is no terminal). |
+| `--uploads on\|off`   | Create the `famic-attachments` bucket (default) or leave it out. Turning it off removes an empty one.                                                    |
+| `--upload-cap <MB>`   | Largest attachment, 1 to 49 (default 25).                                                                                                                |
+| `--drizzle <dir>`     | Where the app's SQL migrations are. Defaults to `packages/center/drizzle/migrations`.                                                                    |
+| `--dry-run`           | Print every step and command, change nothing.                                                                                                            |
+| `--yes`               | Answer the Supabase CLI's own confirmations, for runs with no one at the terminal. The questions turn it on.                                             |
 
 ## What each step does
 
@@ -76,17 +75,10 @@ Set as function secrets from `packages/ffc-cli/src/secrets.const.ts`, one line e
 | `FAMIC_SETUP_TOKEN`     | One-time token the command uses to reserve the owner invite.                                                                                                                                      | yes                 |
 | `FAMIC_PUBLIC_URL`      | The API address devices use, `https://<ref>.supabase.co/functions/v1`.                                                                                                                            | yes                 |
 | `FAMIC_FUNCTION_REGION` | The project's region (`us-east-2`), read from the Management API. The descriptor publishes it as `endpoints.region`, and devices send it as `x-region` so the functions run next to the database. | yes                 |
-| `FCM_SERVICE_ACCOUNT`   | The Firebase service account JSON on one line. Only with `--fcm-service-account`.                                                                                                                 | no (kept)           |
 
 ## Push
 
-Without a service account the center pushes through the gateway setting, which famic no longer hosts: messages still arrive while the app is open, but not to a closed app. To push to closed apps, the center sends through Firebase Cloud Messaging with famic's Firebase project.
-
-1. Open the Firebase console, project settings, Service accounts, and choose Generate new private key. It downloads a JSON file. Use the Firebase project the app was built with.
-2. Run the deploy with `--fcm-service-account <path to that file>`. The command checks it has `client_email`, `private_key` and `project_id`, stores it in the state file (`.hosted-<ref>.env` or `.local-secrets.env`) and sets it as the `FCM_SERVICE_ACCOUNT` function secret.
-3. Later deploys keep it without the flag. Pass the flag again with a new file to replace it.
-
-When the secret is set the functions push straight to FCM: they sign an OAuth assertion with the key (WebCrypto, so it works on the Edge runtime), cache the access token until it nears expiry, and call `messages:send`. A device token that FCM reports unregistered is cleared. Keep the key file out of git.
+The center needs nothing for push: no Firebase key, no secret. Each phone registers famic's push gateway and a sealed handle, and the center asks that gateway to wake it. A center deployed by an older `ffc` may still have an `FCM_SERVICE_ACCOUNT` function secret; nothing reads it, and `supabase secrets unset FCM_SERVICE_ACCOUNT` removes it.
 
 ## What the migrations add
 
