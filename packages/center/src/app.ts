@@ -6,6 +6,7 @@ import { attachmentRoutes } from './routes/attachments';
 import { authRoutes } from './routes/auth';
 import { envelopeRoutes } from './routes/envelopes';
 import { gifRoutes } from './routes/gifs';
+import { callRoutes } from './routes/calls';
 import { familyRoutes } from './routes/families';
 import { inviteRoutes } from './routes/invites';
 import { userRoutes } from './routes/users';
@@ -198,6 +199,7 @@ export function createApp(runtime: CenterRuntime) {
     .use(attachmentRoutes)
     .use(linkPreviewRoutes)
     .use(gifRoutes)
+    .use(callRoutes)
     .use(v1Routes)
     .use(retentionRoute)
     .use(adminRoutes(runtime.endpoints)); // admin API: /admin/api/v1 (PLAN 5.1)

@@ -86,6 +86,7 @@ export const BUDGETS = {
   viewing: { key: 'device', limit: 30, windowMs: MINUTE },
   // reads and one-offs
   gifs: { key: 'user', limit: 60, windowMs: MINUTE },
+  'ice-servers': { key: 'device', limit: 10, windowMs: MINUTE },
   preview: { key: 'user', limit: 30, windowMs: MINUTE },
   bundles: { key: 'user', limit: 60, windowMs: MINUTE },
   export: { key: 'user', limit: 10, windowMs: 10 * MINUTE },
@@ -139,6 +140,7 @@ export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
   'POST /v1/realtime/token': ['realtime-token'],
   'GET /gifs/search': ['gifs'],
   'GET /gifs/trending': ['gifs'],
+  'GET /calls/ice-servers': ['ice-servers'],
   'GET /link-preview': ['preview'],
   'GET /users/:id/bundles': ['bundles'],
   'GET /me/export': ['export'],

@@ -60,6 +60,10 @@ export const env = {
   get publicUrl() {
     return read('FAMIC_PUBLIC_URL') ?? 'https://famic-api.axonpack.dev';
   },
+  /** coturn's `static-auth-secret`; set only where the center runs coturn (a server with Caddy). */
+  get turnSecret() {
+    return read('FAMIC_TURN_SECRET');
+  },
   /** What a scheduler sends to `POST /internal/retention` as its bearer token. */
   get cronSecret() {
     return read('FAMIC_CRON_SECRET');

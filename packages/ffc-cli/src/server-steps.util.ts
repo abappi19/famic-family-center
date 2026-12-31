@@ -9,18 +9,21 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { totalmem } from 'node:os';
 import { join } from 'node:path';
 
 import type { Context } from './context.util.ts';
 import { realtimeTrustsKey } from './local-realtime.util.ts';
+import { newToken } from './keys.util.ts';
 import { exec } from './run.util.ts';
-import { SETUP_TOKEN, trustProxy } from './secrets.const.ts';
+import { SETUP_TOKEN, trustProxy, TURN_SECRET } from './secrets.const.ts';
 import {
   COMPOSE_PROJECT,
   composeOverride,
   OVERRIDE_FILE,
   realtimeJwks,
   setEnvLines,
+  SMALL_SERVER_BYTES,
   stackSecrets,
   SUPABASE_DOCKER_REF,
 } from './server-files.util.ts';
@@ -141,6 +144,9 @@ export function serverSteps(c: Context, log = console.log): Step[] {
       run: () => {
         const have = readEnvFile(c.secretsFile);
         values = { ...resolveSecrets(have, c.centerUrl), TRUST_PROXY: trustProxy(c.reach) };
+        // coturn runs only beside Caddy on a real address: a tunnel or Funnel carries no UDP.
+        if (c.reach === 'caddy' && !c.domain?.includes(':'))
+          values[TURN_SECRET] = have[TURN_SECRET] || newToken();
         writeEnvFile(c.secretsFile, values);
 
         const fresh = !existsSync(envFile);
@@ -163,7 +169,10 @@ export function serverSteps(c: Context, log = console.log): Step[] {
           ...(c.env.FAMIC_TUNNEL_TOKEN ? { FAMIC_TUNNEL_TOKEN: c.env.FAMIC_TUNNEL_TOKEN } : {}),
         });
         writeFileSync(envFile, next, { mode: 0o600 });
-        writeFileSync(join(dir, OVERRIDE_FILE), composeOverride(c.domain as string, c.reach));
+        writeFileSync(
+          join(dir, OVERRIDE_FILE),
+          composeOverride(c.domain as string, c.reach, totalmem() < SMALL_SERVER_BYTES),
+        );
       },
     },
     {
