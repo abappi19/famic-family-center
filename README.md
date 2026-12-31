@@ -62,17 +62,19 @@ The socket lets `ffc` start the stack on the host. The center's folder is mounte
 
 ## What's here
 
-| Folder               | What it is                                                                       | Licence  |
-| -------------------- | -------------------------------------------------------------------------------- | -------- |
-| `packages/center`    | `@famic/center`: the API, its services, the Drizzle schema and migrations        | AGPL-3.0 |
-| `apps/family-center` | The Supabase host: one Edge Function per API path, SQL migrations, config        | AGPL-3.0 |
-| `packages/ffc-cli`   | `ffc`, the setup and update command                                              | AGPL-3.0 |
-| `packages/crypto`    | `@famic/crypto`: X3DH, the double ratchet, payloads, backups                     | MIT      |
-| `packages/shared`    | `@famic/shared`: the money and date math and the center contracts the apps share | MIT      |
-| `packages/tsconfig`  | `@famic/tsconfig`: the TypeScript bases                                          | MIT      |
+| Folder               | What it is                                                                   | Licence  |
+| -------------------- | ---------------------------------------------------------------------------- | -------- |
+| `packages/center`    | `@famic/center`: the API, its services, the Drizzle schema and migrations    | AGPL-3.0 |
+| `apps/family-center` | The Supabase host: one Edge Function per API path, SQL migrations, config    | AGPL-3.0 |
+| `packages/ffc-cli`   | `ffc`, the setup and update command                                          | AGPL-3.0 |
+| `packages/crypto`    | `@famic/crypto`: key checks, the center's key, link sealing, media rules     | MIT      |
+| `packages/shared`    | `@famic/shared`: the center contracts and the split, budget and summary math | MIT      |
+| `packages/tsconfig`  | `@famic/tsconfig`: the TypeScript bases                                      | MIT      |
+
+How the pieces fit, and the files the apps keep their own copy of: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 `bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything. CI runs the same on every pull request. `scripts/release.sh <version>` tags a release, and the release workflow publishes it: the GitHub release with `ffc.js`, and the image for amd64 and arm64.
 
 ## Licences
 
-The repo is under the GNU Affero General Public License 3.0 ([LICENSE](LICENSE)), except `packages/crypto`, `packages/shared` and `packages/tsconfig`, which are MIT (each has its own `LICENSE`), because the Famic apps use them.
+The repo is under the GNU Affero General Public License 3.0 ([LICENSE](LICENSE)), except `packages/crypto`, `packages/shared` and `packages/tsconfig`, which are MIT (each has its own `LICENSE`), because the Famic apps keep copies of their contract files.

@@ -2,7 +2,7 @@
 
 One Supabase Edge Function per top-level API path. The app calls `endpoints.api` =
 `<supabase url>/functions/v1`, so `POST <api>/auth/login` reaches the `auth` function with the path
-`/auth/login`, and every path stays the same as on famic-api.
+`/auth/login`, and every path stays the same as on the Bun host.
 
 Each function is a short list of routes over the services in `@famic/center`. The logic lives in
 the services, so a function never copies it.
@@ -79,4 +79,4 @@ the services, so a function never copies it.
   `_shared/__tests__/handler.test.ts`).
 - Locally: `bun run build`, then `curl http://127.0.0.1:54321/functions/v1/<path>` against
   `supabase functions serve`. Compare the response with the route tests in
-  `packages/center/src/__tests__/`, which pin famic-api's bodies.
+  `packages/center/src/__tests__/`, which pin the response bodies.

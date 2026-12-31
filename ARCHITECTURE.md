@@ -1,0 +1,81 @@
+# Architecture
+
+## What a family center is
+
+A family center is the server one family's Famic apps use. It stores encrypted message envelopes until each device collects them, the family's members and invites, attachments (encrypted by the sender), sharing policies and push tokens. The apps live in the private famic repo. This repo has no code from it and famic has none from this repo, apart from the contract copies listed below.
+
+The center can't read messages. Encryption (X3DH, the double ratchet, backups) runs only on the devices. What the center does see: who is in the family, which devices exist and their public keys, when envelopes are sent and to whom, attachment sizes, and the coarse push hint a device sends next to a batch ("photo", "message"), which it uses for content-free notifications and the family's media rules.
+
+## Packages
+
+| Folder               | What it is                                                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/center`    | `@famic/center`: the API routes, services, per-host drivers, the Drizzle schema and migrations                                           |
+| `packages/crypto`    | `@famic/crypto`: the key checks, the center's own key and descriptor signature, link sealing, media rules and push hints only            |
+| `packages/shared`    | `@famic/shared`: the center contracts (descriptor, admin, control, gateway, realtime, join links) and the split, budget and summary math |
+| `packages/ffc-cli`   | `ffc`, the setup and update command                                                                                                      |
+| `packages/tsconfig`  | `@famic/tsconfig`: the TypeScript bases                                                                                                  |
+| `apps/family-center` | The Supabase host: one Edge Function per API path, the SQL migrations, `supabase/config.jsonc`, the local and smoke scripts              |
+
+The same routes serve every host. What changes per host is a driver: where files go, how a nudge is published, how push leaves.
+
+## How a device reaches a center
+
+1. The owner's invite is a link: `https://famic.axonpack.dev/join?f=<code>&i=<invite>`. `f` is the center's API URL in base64url, `i` the invite (`joinUrl` in `packages/shared/src/center/join-link.util.ts`).
+2. The device reads `GET <api>/.well-known/famic-center`, the signed descriptor. It holds `endpoints.api` (HTTPS) and `endpoints.realtime` (`ws`, or `supabase` with its anon key). The signature is Ed25519 over the canonical JSON of the rest, with the center's own key.
+3. Realtime only nudges a device to fetch. The center signs a short-lived ES256 token for it.
+4. Push goes through FCM directly, or through a gateway the center registers with.
+
+## Deploy targets
+
+`curl -fsSL https://famic.axonpack.dev/install.sh | bash` installs Bun, clones this repo at its latest `v*` tag into `~/famic-center/src` and starts `ffc`. `ffc` asks where the center runs:
+
+- **A Supabase project.** It deploys the Edge Functions and migrations with the Supabase CLI.
+- **This machine.** Supabase's self-hosting stack in Docker, reached through Caddy with a Let's Encrypt certificate (public IP), a Cloudflare Tunnel or Tailscale Funnel.
+- **A VPS over SSH.** It runs the same install line on the server.
+
+Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks, publishes the GitHub release with `ffc.js` and pushes `ghcr.io/abappi19/famic-family-center`.
+
+## Realtime key trust
+
+Realtime accepts a token only when it trusts the center's ES256 key.
+
+- **Self-hosted** (this machine, VPS): the compose override sets `API_JWT_JWKS` on the realtime service from `FAMIC_REALTIME_JWKS` in `.env`, the public half of the center's key plus the HS256 secret of the anon key (`packages/ffc-cli/src/server-files.util.ts`).
+- **Supabase project:** `ffc` imports the key into the project's auth signing keys through the Management API, and skips it when the key is already there (`packages/ffc-cli/src/hosted-key.util.ts`).
+- **Local stack** (`supabase start`): the key is listed in `supabase/.local-signing-keys.json` (`packages/ffc-cli/src/local-keys.util.ts`).
+
+## Contract copies
+
+The center and the apps each keep their own copy of these files. Paths are the same in famic unless noted. When one side changes, change the other side the same way.
+
+| This repo                                                          | famic                                                                |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `packages/crypto/src/encoding.util.ts`                             | same                                                                 |
+| `packages/crypto/src/kdf.util.ts`                                  | same                                                                 |
+| `packages/crypto/src/keys.util.ts`                                 | same                                                                 |
+| `packages/crypto/src/center.util.ts`                               | same                                                                 |
+| `packages/crypto/src/link-seal.util.ts`                            | same                                                                 |
+| `packages/crypto/src/attachment.util.ts` (the limits only)         | same (with the file encryption)                                      |
+| `packages/crypto/src/media-rules.util.ts` (no `attachmentRefusal`) | same                                                                 |
+| `packages/crypto/src/push-hint.util.ts` (no `pushHintOf`)          | same                                                                 |
+| `packages/crypto/src/payload/insight-category.util.ts`             | same                                                                 |
+| `packages/crypto/src/conversation.util.ts`                         | `directConversationId` in `packages/crypto/src/payload/wire.util.ts` |
+| `packages/shared/src/split.util.ts`                                | same                                                                 |
+| `packages/shared/src/parts.util.ts`                                | same                                                                 |
+| `packages/shared/src/budget.util.ts`                               | same                                                                 |
+| `packages/shared/src/summary.util.ts`                              | same                                                                 |
+| `packages/shared/src/recurrence.util.ts`                           | same                                                                 |
+| `packages/shared/src/repeat.util.ts`                               | same                                                                 |
+| `packages/shared/src/relationship.util.ts`                         | same                                                                 |
+| `packages/shared/src/center/admin-api.type.ts`                     | same                                                                 |
+| `packages/shared/src/center/descriptor.type.ts`                    | same                                                                 |
+| `packages/shared/src/center/directory.type.ts`                     | same                                                                 |
+| `packages/shared/src/center/realtime.type.ts`                      | same                                                                 |
+| `packages/shared/src/center/join-link.util.ts`                     | same                                                                 |
+| `packages/shared/src/center/reserved-name.util.ts`                 | same                                                                 |
+
+`packages/shared/src/center/control-api.type.ts` and `gateway.type.ts` exist only here.
+
+## Versioning
+
+Families run their own centers and update them when they choose, so an older center has to keep working with a newer app. Change a contract only in a backward-compatible way: add optional fields, accept the old shape, and raise `protocol.max` in the descriptor instead of changing what an existing version means.

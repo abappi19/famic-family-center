@@ -9,9 +9,7 @@ const url = env.databaseUrl;
 if (!url) {
   // Loud and at boot. A server that starts without a database only fails on the first request, by
   // which time the cause is a stack trace inside a route.
-  throw new Error(
-    'DATABASE_URL is missing. Copy apps/backend/.env.example to .env and fill it in.',
-  );
+  throw new Error('DATABASE_URL is missing. Set it in the environment.');
 }
 
 // `prepare: false` keeps a transaction pooler in front of Postgres working; the Compose database
