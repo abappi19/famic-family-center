@@ -3,7 +3,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Context } from './context.util.ts';
-import { accessToken, ensureRealtimeKey } from './hosted-key.util.ts';
+import { accessToken, disableAuthSignup, ensureRealtimeKey } from './hosted-key.util.ts';
 import { ensureLocalSigningKey } from './local-keys.util.ts';
 import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { restartLocalServe } from './local-serve.util.ts';
@@ -153,6 +153,16 @@ export function deploySteps(c: Context, log = console.log): Step[] {
             'Run supabase login, or set SUPABASE_ACCESS_TOKEN, to check the realtime key.',
           );
         log(`Realtime key: ${await ensureRealtimeKey(c.ref as string, jwk, token)}`);
+      },
+    });
+    add({
+      title: 'Turn off Supabase Auth sign-ups (famic has its own accounts)',
+      note: `PATCH https://api.supabase.com/v1/projects/${c.ref}/config/auth { disable_signup: true }`,
+      run: async () => {
+        const token = accessToken();
+        if (!token)
+          throw new Error('Run supabase login, or set SUPABASE_ACCESS_TOKEN, to update auth.');
+        await disableAuthSignup(c.ref as string, token);
       },
     });
     const deploy = at(['functions', 'deploy', ...c.functionNames, '--no-verify-jwt', '--use-api']);

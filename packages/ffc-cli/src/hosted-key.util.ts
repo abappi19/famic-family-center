@@ -55,3 +55,17 @@ export async function ensureRealtimeKey(
     throw new Error(`Importing the realtime key failed: ${res.status} ${await res.text()}`);
   return 'imported';
 }
+
+/**
+ * Turns Supabase Auth sign-ups off on the project. Famic has its own accounts, and the anon key is
+ * public (in the descriptor), so leaving them on hands anyone an `authenticated` session.
+ */
+export async function disableAuthSignup(ref: string, token: string) {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/config/auth`, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ disable_signup: true }),
+  });
+  if (!res.ok)
+    throw new Error(`Turning off Supabase Auth sign-ups failed: ${res.status} ${await res.text()}`);
+}
