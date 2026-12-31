@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 
-import { log, password, select, text } from '@clack/prompts';
+import { confirm, log, password, select, text } from '@clack/prompts';
 
-import { accessToken } from './hosted-key.util.ts';
+import { accessToken, ensureRealtimePrivate } from './hosted-key.util.ts';
 import { act, answer, check, fail, tag, wizardRun } from './milestone.util.ts';
 import { exec } from './run.util.ts';
 
@@ -48,6 +48,7 @@ export async function prepareSupabase(env: NodeJS.ProcessEnv, known?: string): P
   )
     fail('Logging in to Supabase failed. Run supabase login, then run the same line again.');
   const ref = known ?? (await askProject(env));
+  await turnOffRealtimePublicAccess(ref);
   if (env.SUPABASE_DB_PASSWORD)
     log.success(`${tag(2)} Database password from SUPABASE_DB_PASSWORD`);
   else
@@ -59,6 +60,28 @@ export async function prepareSupabase(env: NodeJS.ProcessEnv, known?: string): P
       }),
     );
   return ref;
+}
+
+/**
+ * "Allow public access" in Realtime settings must be off. The Management API sets it; if it
+ * refuses (a token without that right), the dashboard link is printed and the run waits for Enter.
+ */
+async function turnOffRealtimePublicAccess(ref: string) {
+  if (wizardRun.dry)
+    return log.info(`${tag(2)} Dry run: would turn off Realtime "Allow public access"`);
+  try {
+    const did = await ensureRealtimePrivate(ref, accessToken() ?? '');
+    log.success(
+      `${tag(2)} Realtime public access ${did === 'set' ? 'turned off' : 'was already off'}`,
+    );
+  } catch (e) {
+    log.warn(
+      `${tag(2)} Couldn't turn off Realtime public access (${(e as Error).message.split(':')[0]}). Turn it off yourself:\n` +
+        `https://supabase.com/dashboard/project/${ref}/realtime/settings\n` +
+        'Switch "Allow public access" off and save.',
+    );
+    answer(await confirm({ message: `${tag(2)} Press Enter once it is off` }));
+  }
 }
 
 async function askProject(env: NodeJS.ProcessEnv): Promise<string> {

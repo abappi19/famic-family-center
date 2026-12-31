@@ -36,7 +36,6 @@ To see what it would change before it changes anything, run `curl -fsSL https://
 2. Create a new project. Pick the region closest to your family.
 3. Choose a database password and save it somewhere safe. You will type it during setup. If you lose it, reset it in Project Settings, Database.
 4. Wait until the project says it is ready.
-5. In the project's dashboard, open Realtime, then Settings, and turn "Allow public access" off. The setup does not change this for you.
 
 ### Run the setup
 
@@ -47,9 +46,10 @@ Run this on your own laptop, not on a server, because the Supabase login opens a
 3. If the Supabase command line tool is missing, the setup installs it (with Homebrew on a Mac, with Bun elsewhere).
 4. If you aren't logged in, your browser opens. Log in to Supabase and come back to the terminal when the page says you're done. You don't need to make an access token by hand. If you already have one, you can set `SUPABASE_ACCESS_TOKEN` before the line and the login is skipped.
 5. Pick your project from the list. If it isn't listed, choose "Another project" and paste its ref, the 20 letters in the dashboard address `supabase.com/dashboard/project/<ref>`.
-6. Type the database password from before. It is hidden as you type. To skip the question, set `SUPABASE_DB_PASSWORD` first.
-7. Type your family's name. The center takes it too. It can't be "Famic".
-8. Wait for the steps to finish. This takes a few minutes.
+6. The setup turns off "Allow public access" in the project's Realtime settings. If Supabase refuses that, it prints the dashboard link, you switch the setting off, and press Enter.
+7. Type the database password from before. It is hidden as you type. To skip the question, set `SUPABASE_DB_PASSWORD` first.
+8. Type your family's name. The center takes it too. It can't be "Famic".
+9. Wait for the steps to finish. This takes a few minutes.
 
 ## Option 2: a computer at home
 

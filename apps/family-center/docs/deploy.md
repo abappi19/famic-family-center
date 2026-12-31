@@ -10,7 +10,7 @@ Starting from nothing? Read the [setup guide](../../../docs/setup.md) first.
 - The project's database password. `supabase link` asks for it once.
 - The [Supabase CLI](https://supabase.com/docs/guides/cli), logged in with `supabase login`. The realtime key check calls the Management API with the token `supabase login` saved, or with `SUPABASE_ACCESS_TOKEN` (a personal access token) if you set one.
 - Bun, to bundle the functions when you run from the repo.
-- In the dashboard, Realtime → Settings: turn "Allow public access" off. The command doesn't change it.
+- Realtime "Allow public access" off. The setup turns it off through the Supabase API. If Supabase refuses, it prints the dashboard link (Realtime, Settings) and waits for you to switch it off.
 
 ## Deploy
 
