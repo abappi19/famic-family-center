@@ -22,12 +22,12 @@ export const meRoute = new Elysia({ prefix: '/me' })
   .patch('/', async ({ user, body }) => ({ user: await updateProfile(user.id, body) }), {
     body: updateProfileBody,
   })
-  /** The password again, so a stolen unlocked phone cannot delete the account in one tap. */
+  /** The password, or a fresh Google token, so a stolen unlocked phone can't delete in one tap. */
   .delete(
     '/',
     async ({ user, body }) => {
       // Each try runs scrypt, so password guessing is slowed here as at sign-in.
-      await deleteOwnAccount(user.id, body.password);
+      await deleteOwnAccount(user.id, body);
       return { ok: true };
     },
     { body: deleteAccountBody },

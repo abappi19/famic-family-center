@@ -60,7 +60,7 @@ serve([
     auth: true,
     body: deleteAccountBody,
     handle: async ({ auth, body }) => {
-      await deleteOwnAccount(auth.user.id, body.password);
+      await deleteOwnAccount(auth.user.id, body);
       return { ok: true };
     },
   }),

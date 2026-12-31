@@ -247,3 +247,43 @@ describe('PUT /me/google', () => {
     expect((await link(pw.token, {})).status).toBe(429);
   });
 });
+
+const del = (token: string, body: Record<string, unknown>) =>
+  call('DELETE', '/me', { token, body });
+
+describe('DELETE /me for a Google member', () => {
+  it('deletes with a fresh Google token from the same account', async () => {
+    const { body } = await google({ sub: 'sub-deleter', email: 'deleter@example.com' });
+    // No password to give.
+    expect((await del(body.token, { password: '!' })).status).toBe(403);
+    expect((await del(body.token, {})).status).toBe(403);
+    const deleted = await del(body.token, {
+      idToken: googleToken({ sub: 'sub-deleter', email: 'deleter@example.com' }),
+    });
+    expect(deleted).toEqual({ status: 200, body: { ok: true } });
+    expect((await call('GET', '/me', { token: body.token })).status).toBe(401);
+  });
+
+  it('refuses a stale, replayed or other account’s token with 403, keeping the session', async () => {
+    const { body } = await google({ sub: 'sub-keeper', email: 'keeper@example.com' });
+    const claims = { sub: 'sub-keeper', email: 'keeper@example.com' };
+    const stale = googleToken({ ...claims, iat: Math.floor(Date.now() / 1000) - 11 * 60 });
+    expect((await del(body.token, { idToken: stale })).status).toBe(403);
+
+    const replayed = googleToken(claims);
+    // Spent once by a sign-in, so it can't delete afterwards.
+    await call('POST', '/auth/google', { body: { idToken: replayed } });
+    expect((await del(body.token, { idToken: replayed })).status).toBe(403);
+
+    const other = googleToken({ sub: 'sub-not-keeper', email: 'other@example.com' });
+    expect((await del(body.token, { idToken: other })).status).toBe(403);
+    expect((await call('GET', '/me', { token: body.token })).status).toBe(200);
+  });
+
+  it('leaves password members on their password, and a token can’t stand in for it', async () => {
+    const pw = await signUp('pwdelete');
+    expect((await del(pw.token, { idToken: googleToken() })).status).toBe(403);
+    expect((await del(pw.token, { password: 'wrong' })).status).toBe(403);
+    expect((await del(pw.token, { password: 'correct horse' })).status).toBe(200);
+  });
+});

@@ -78,6 +78,11 @@ instead. With no ID, Google sign-in answers 403, and the descriptor leaves out `
   with `code: 'invite-email'` before the invite is used, so the invite stays live and the 403 doesn't
   count toward the invite lockouts.
 
+- `DELETE /me { password?, idToken? }` takes a fresh Google ID token, with the same checks, in
+  place of the password. A Google member has no password, so only the token deletes their account;
+  it must come from the Google account linked here. A bad token is a 403, not a 401, so the app
+  doesn't take it as a signed-out session. Password members can still use the password.
+
 The center stores the `sub` and email only for members who use Google, and an invite's address
 until it's used, revoked or expired. `/me` and the export show your own email. Other members never
 see it. Deleting the account clears both.
