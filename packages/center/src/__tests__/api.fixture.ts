@@ -51,7 +51,7 @@ export async function signUp(name = 'user') {
   const username = `${name}${counter}`;
   const [row] = await db
     .insert(users)
-    .values({ username, fullName: `${name} ${counter}`, passwordHash: '!' })
+    .values({ username, fullName: `${name} ${counter}` })
     .returning();
   return { token: await createSession(row!.id), user: toPublicUser(row!) as Json, username };
 }

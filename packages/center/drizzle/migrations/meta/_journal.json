@@ -288,6 +288,13 @@
       "when": 1798745888516,
       "tag": "0040_access_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798746717668,
+      "tag": "0041_drop_password_and_phone",
+      "breakpoints": true
     }
   ]
 }

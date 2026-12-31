@@ -77,8 +77,6 @@ export async function deleteAccount(userId: string) {
         googleSub: null,
         email: null,
         emailVerifiedAt: null,
-        // Not a valid hash, so nothing can ever sign in as this row.
-        passwordHash: '!',
       })
       .where(eq(users.id, userId));
   });

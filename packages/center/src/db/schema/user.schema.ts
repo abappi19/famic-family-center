@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, integer, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: uuid().primaryKey().defaultRandom(),
@@ -9,10 +9,6 @@ export const users = pgTable('users', {
   avatar: integer().notNull().default(0),
   /** The uploaded photo's file name (sha256 of the stored WebP). Null shows the preset `avatar`. */
   avatarHash: varchar('avatar_hash', { length: 64 }),
-  passwordHash: text('password_hash').notNull(),
-  /** E.164, set only once Firebase proved the user received an SMS on it. Shown to the family. */
-  phone: varchar({ length: 16 }).unique(),
-  phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
   /** The Google account's `sub`, for members who sign in with Google. How they are found again. */
   googleSub: varchar('google_sub', { length: 255 }).unique(),
   /**

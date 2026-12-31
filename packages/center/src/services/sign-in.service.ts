@@ -69,8 +69,6 @@ export async function signInWithGoogle(input: GoogleSignInInput) {
     .values({
       username: `g_${randomBytes(9).toString('hex')}`,
       fullName: google.name.trim().slice(0, 124) || 'New member',
-      // Not a valid hash: a Google member has no password.
-      passwordHash: '!',
       googleSub: google.sub,
       email: google.email,
       emailVerifiedAt: new Date(),
