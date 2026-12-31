@@ -16,7 +16,7 @@ urls() {
   echo "API:      $API"
   echo "Studio:   http://127.0.0.1:54323"
   echo "DB:       postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-  echo "Center:   $API/functions/v1  (health, famic-center, auth, ...)"
+  echo "Center:   $API/functions/v1/api  (health, famic-center, auth, ...)"
 }
 
 case "${1:-}" in
@@ -29,7 +29,7 @@ case "${1:-}" in
       nohup supabase functions serve --no-verify-jwt --env-file .local-secrets.env >"$LOG" 2>&1 &
       echo $! >"$PID"
     fi
-    for _ in $(seq 30); do curl -sf "$API/functions/v1/health" >/dev/null && break; sleep 1; done
+    for _ in $(seq 30); do curl -sf "$API/functions/v1/api/health" >/dev/null && break; sleep 1; done
     urls
     ;;
   down)

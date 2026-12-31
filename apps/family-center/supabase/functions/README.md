@@ -4,8 +4,9 @@
 `POST <api>/auth/login` reaches `api` with the path `/api/auth/login`, the handler drops the `/api`,
 and every path stays the same as on the Bun host. One function means an app warms one instance.
 
-The older functions, one per top-level path, stay for apps that saved `<supabase url>/functions/v1`:
-`POST <that>/auth/login` reaches the `auth` function with the path `/auth/login`.
+Two small functions stay beside it, because a join link names `<supabase url>/functions/v1` and a
+device reads the descriptor (`famic-center`) and previews an invite (`invites`) there before it knows
+the `api` address. Every other path, `/auth/login` for one, goes through `api`.
 
 Each function is a short list of routes over the services in `@famic/center`. The logic lives in
 the services, so a function never copies it.
@@ -20,7 +21,7 @@ the services, so a function never copies it.
 - `<name>/routes.ts`: the routes for one top-level path.
 - `api/index.ts`: every `routes.ts` in one `serve()`, with the families write hook and the admin
   CORS for `/admin/` paths.
-- `<name>/index.ts`: the older one-path function, `serve(routes)`. `build.ts` bundles each
+- `famic-center/index.ts` and `invites/index.ts`: the two one-path functions, `serve(routes)`. `build.ts` bundles each
   `index.ts` into `<name>/bundle.js` (gitignored), the `entrypoint` set in `config.jsonc`.
 
 ## Add a route
@@ -43,7 +44,7 @@ the services, so a function never copies it.
    ```
 
 2. A new first segment gets its own `<name>/routes.ts` exporting `routes`, spread into the list in
-   `api/index.ts`. It needs no one-path function: only apps from before `api` call those.
+   `api/index.ts`. It needs no function of its own.
 3. Run `bun run build` in `apps/family-center`. `supabase functions serve` picks up the new bundle
    on the next request.
 

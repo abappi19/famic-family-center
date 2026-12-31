@@ -1,7 +1,8 @@
 /**
  * Every route in one function. The app calls `<supabase url>/functions/v1/api/<path>`, so one
- * instance warms up once and then serves every path. The 18 older one-path functions stay, so an
- * app that saved `/functions/v1` keeps working.
+ * instance warms up once and then serves every path. `famic-center` and `invites` also stay as
+ * their own functions, for what a join link reaches at `/functions/v1` before the app knows the
+ * `api` address.
  */
 import { announceFamilyChange } from '@famic/center/services/family-events.service';
 

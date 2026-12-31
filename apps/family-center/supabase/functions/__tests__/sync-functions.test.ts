@@ -17,7 +17,7 @@ vi.mock('@famic/center/services/session.service', async (importOriginal) => ({
   authenticate: (token?: string) => authenticate(token),
 }));
 
-// Each function's index.ts calls `serve(routes)`; capture the routes instead of starting Deno.
+// A function's index.ts calls `serve(routes)`; capture the routes instead of starting Deno.
 const served: Record<string, Route[]> = {};
 let current = '';
 vi.mock('../_shared/runtime', () => ({

@@ -481,28 +481,13 @@
     "backend": "postgres",
   },
 
-  // `api` serves every path; the others serve one top-level path each, kept for apps that saved
-  // `<url>/functions/v1`. Each is bundled by build.ts. Every one checks its own tokens.
+  // `api` serves every path. `famic-center` and `invites` stay as their own functions because a
+  // join link names `<url>/functions/v1`, and a device reads the descriptor and previews an invite
+  // there before it knows the `api` address. Each is bundled by build.ts and checks its own tokens.
   "functions": {
     "api": { "verify_jwt": false, "entrypoint": "./functions/api/bundle.js" },
-    "auth": { "verify_jwt": false, "entrypoint": "./functions/auth/bundle.js" },
     "famic-center": { "verify_jwt": false, "entrypoint": "./functions/famic-center/bundle.js" },
-    "admin": { "verify_jwt": false, "entrypoint": "./functions/admin/bundle.js" },
-    "attachments": { "verify_jwt": false, "entrypoint": "./functions/attachments/bundle.js" },
-    "devices": { "verify_jwt": false, "entrypoint": "./functions/devices/bundle.js" },
-    "envelopes": { "verify_jwt": false, "entrypoint": "./functions/envelopes/bundle.js" },
-    "families": { "verify_jwt": false, "entrypoint": "./functions/families/bundle.js" },
-    "gifs": { "verify_jwt": false, "entrypoint": "./functions/gifs/bundle.js" },
-    "calls": { "verify_jwt": false, "entrypoint": "./functions/calls/bundle.js" },
-    "health": { "verify_jwt": false, "entrypoint": "./functions/health/bundle.js" },
-    "internal": { "verify_jwt": false, "entrypoint": "./functions/internal/bundle.js" },
     "invites": { "verify_jwt": false, "entrypoint": "./functions/invites/bundle.js" },
-    "link-preview": { "verify_jwt": false, "entrypoint": "./functions/link-preview/bundle.js" },
-    "link-requests": { "verify_jwt": false, "entrypoint": "./functions/link-requests/bundle.js" },
-    "me": { "verify_jwt": false, "entrypoint": "./functions/me/bundle.js" },
-    "sharing": { "verify_jwt": false, "entrypoint": "./functions/sharing/bundle.js" },
-    "users": { "verify_jwt": false, "entrypoint": "./functions/users/bundle.js" },
-    "v1": { "verify_jwt": false, "entrypoint": "./functions/v1/bundle.js" },
   },
 
   // Experimental features may be deprecated any time

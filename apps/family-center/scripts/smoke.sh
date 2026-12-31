@@ -4,7 +4,7 @@
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
-B=${1:-http://127.0.0.1:54321/functions/v1}
+B=${1:-http://127.0.0.1:54321/functions/v1/api}
 secrets=$here/.local-secrets.env
 secret() { grep "^$1=" "$secrets" | cut -d= -f2-; }
 run=$(date +%s)
