@@ -36,10 +36,6 @@ vi.mock('@famic/center/services/profile.service', () => ({
   updateProfile: async (id: string, body: object) => ({ id, ...body }),
   acceptPolicy: async () => ({ id: 'u1' }),
 }));
-vi.mock('@famic/center/services/phone.service', () => ({
-  clearPhone: async () => {},
-  verifyPhone: async () => ({}),
-}));
 vi.mock('@famic/center/services/account.service', () => ({
   deleteOwnAccount: async () => {
     throw status(403, { error: 'That’s not the Google account on this account' });
@@ -115,11 +111,6 @@ describe('me', () => {
   it('passes a service error through', async () => {
     const res = await call('DELETE', '/me', { json: { idToken: 'a.b.c' } });
     expect(res.status).toBe(403);
-  });
-
-  it('clears the phone', async () => {
-    const res = await call('DELETE', '/me/phone');
-    expect(await res.json()).toEqual({ ok: true });
   });
 
   it('stores a multipart photo as sent, and 400s without one', async () => {

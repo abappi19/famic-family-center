@@ -13,8 +13,6 @@ export const updateProfileBody = t.Object(
 /** A fresh Google ID token, so a stolen unlocked phone cannot delete the account in one tap. */
 export const deleteAccountBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
 
-export const phoneBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
-
 export const googleLinkBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
 
 export const acceptPolicyBody = t.Object({

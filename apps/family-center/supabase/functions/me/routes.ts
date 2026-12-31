@@ -7,7 +7,6 @@ import {
   backupKeyBody,
   deleteAccountBody,
   googleLinkBody,
-  phoneBody,
   updateProfileBody,
 } from '@famic/center/schemas/me.schema';
 import { deleteOwnAccount, exportAccount } from '@famic/center/services/account.service';
@@ -15,7 +14,6 @@ import { removeAvatar, setAvatar } from '@famic/center/services/avatar.service';
 import { readBackupKey, storeBackupKey } from '@famic/center/services/backup-key.service';
 import { findDevice, toPublicDevice } from '@famic/center/services/device.service';
 import { requireDevice } from '@famic/center/services/own-device.service';
-import { clearPhone, verifyPhone } from '@famic/center/services/phone.service';
 import { acceptPolicy, updateProfile } from '@famic/center/services/profile.service';
 import { linkGoogle } from '@famic/center/services/sign-in.service';
 import { toPublicUser } from '@famic/center/utils/public-user.util';
@@ -109,22 +107,6 @@ export const routes = [
     auth: true,
     body: googleLinkBody,
     handle: ({ auth, body }) => linkGoogle(auth.user.id, body.idToken),
-  }),
-  route({
-    method: 'PUT',
-    path: '/me/phone',
-    auth: true,
-    body: phoneBody,
-    handle: ({ auth, body }) => verifyPhone(auth.user.id, body.idToken),
-  }),
-  route({
-    method: 'DELETE',
-    path: '/me/phone',
-    auth: true,
-    handle: async ({ auth }) => {
-      await clearPhone(auth.user.id);
-      return { ok: true };
-    },
   }),
   route({
     method: 'POST',

@@ -103,15 +103,12 @@ export async function listMembers(familyId: string, memberStatus: MemberStatus =
       avatarHash: users.avatarHash,
       role: familyMembers.role,
       joinedAt: familyMembers.joinedAt,
-      phone: users.phone,
-      phoneVerifiedAt: users.phoneVerifiedAt,
       availability: users.availability,
     })
     .from(familyMembers)
     .innerJoin(users, eq(users.id, familyMembers.userId))
     .where(and(eq(familyMembers.familyId, familyId), eq(familyMembers.status, memberStatus)));
-  // Somebody waiting to be let in is not family yet: the admin sees the badge, not the number.
-  return memberStatus === 'active' ? rows : rows.map((row) => ({ ...row, phone: null }));
+  return rows;
 }
 
 export async function getFamily(familyId: string) {

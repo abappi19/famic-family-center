@@ -8,7 +8,6 @@ import { avatarRoute } from './avatar.route';
 import { backupKeyRoute } from './backup-key.route';
 import { exportRoute } from './export.route';
 import { policyRoute } from './policy.route';
-import { phoneRoute } from './phone.route';
 import { linkGoogle } from '../../services/sign-in.service';
 import { deleteAccountBody, googleLinkBody, updateProfileBody } from '../../schemas/me.schema';
 
@@ -35,5 +34,4 @@ export const meRoute = new Elysia({ prefix: '/me' })
   .use(avatarRoute)
   .use(backupKeyRoute)
   .use(exportRoute)
-  .use(phoneRoute)
   .use(policyRoute);
