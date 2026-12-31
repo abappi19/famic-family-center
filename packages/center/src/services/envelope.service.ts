@@ -1,9 +1,9 @@
 import { and, asc, count, eq, gt, inArray, type SQL } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { devices, envelopes } from '../db/schema';
+import { envelopes } from '../db/schema';
 import { onEnvelopesStored } from './delivery.service';
-import { familyPeersOf } from './family-access.service';
+import { requireFamilyDevices } from './family-access.service';
 import { status } from '../utils/http-error.util';
 
 export const PULL_LIMIT = 200;
@@ -87,15 +87,7 @@ export async function storeEnvelopes(
   // One copy per device: repeats would only fill that device's waiting cap.
   if (deviceIds.length !== messages.length)
     throw status(400, { error: 'Each device can appear only once in a batch' });
-  const peers = (await familyPeersOf(sender.userId)).map((peer) => peer.userId);
-  const allowed = await db
-    .select({ id: devices.id })
-    .from(devices)
-    .where(and(inArray(devices.id, deviceIds), inArray(devices.userId, [sender.userId, ...peers])));
-
-  if (allowed.length !== deviceIds.length) {
-    throw status(403, { error: 'One of those devices is not in your family' });
-  }
+  await requireFamilyDevices(sender.userId, deviceIds);
 
   const stored = await db
     .insert(envelopes)
