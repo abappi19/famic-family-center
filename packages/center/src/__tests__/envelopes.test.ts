@@ -282,6 +282,21 @@ describe('waiting cap', () => {
     expect(has(first.body as never, 'receipt')).toBe(false);
   });
 
+  it('counts the cap at most once a minute per device', async () => {
+    const { CAP_CHECK_MS, MAX_WAITING } = await import('../services/envelope.service');
+    const { fill, send, pull } = await filled();
+    await send();
+    await fill('bob', MAX_WAITING);
+    await send();
+    expect((await pull()).body.dropped).toBe(0);
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + CAP_CHECK_MS);
+    await send();
+    clock.mockRestore();
+    expect((await pull()).body.dropped).toBe(3);
+  });
+
   it('refuses a batch that names one device twice', async () => {
     const { ana, bobDevice } = await setup();
     const twice = { deviceId: bobDevice.id, ciphertext: 'x' };
