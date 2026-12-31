@@ -1,5 +1,4 @@
 import { MAX_ATTACHMENT_BYTES } from './attachment.util';
-import type { AttachmentRef } from './payload.util';
 
 /**
  * What a family admin can turn off for everyone in the family. The names are the push hints the
@@ -52,9 +51,6 @@ export function mediaKindOfHint(hint: string | undefined): MediaKind | null {
   return (MEDIA_KINDS as readonly string[]).includes(hint ?? '') ? (hint as MediaKind) : null;
 }
 
-export const mediaKindOfAttachment = (media: AttachmentRef['media']): MediaKind =>
-  media === 'image' ? 'photo' : media;
-
 export const isMediaAllowed = (rules: MediaRules | null | undefined, kind: MediaKind) =>
   !rules?.off?.includes(kind);
 
@@ -71,15 +67,4 @@ export function tooLargeMessage(rules: MediaRules | null | undefined): string {
   return mb < MAX_ATTACHMENT_BYTES / (1024 * 1024)
     ? `Files can be up to ${mb} MB in this family.`
     : 'Files can be up to 25 MB.';
-}
-
-/** Why an attachment can't be sent under these rules, or null when it can. */
-export function attachmentRefusal(
-  rules: MediaRules | null | undefined,
-  media: AttachmentRef['media'],
-  size: number,
-): string | null {
-  const kind = mediaKindOfAttachment(media);
-  if (!isMediaAllowed(rules, kind)) return mediaOffMessage(kind);
-  return size > maxBytesOf(rules) ? tooLargeMessage(rules) : null;
 }

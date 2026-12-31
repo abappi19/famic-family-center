@@ -13,8 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@famic/crypto": "workspace:*",
-    "zod": "^4.6.7"
+    "@famic/crypto": "workspace:*"
   },
   "devDependencies": {
     "@famic/tsconfig": "workspace:*",

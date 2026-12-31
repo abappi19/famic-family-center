@@ -5,7 +5,4 @@ export * from './directory.type';
 export * from './gateway.type';
 export * from './realtime.type';
 export * from './join-link.util';
-export * from './admin';
-export * from './connection-problem.util';
 export * from './reserved-name.util';
-export * from './link-code.util';
