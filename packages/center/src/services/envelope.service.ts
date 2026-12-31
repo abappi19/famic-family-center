@@ -72,7 +72,11 @@ async function dropOverflow(senderUserId: string, deviceIds: string[]) {
     await dropOldest(deviceId, eq(envelopes.recipientDeviceId, deviceId), n - MAX_WAITING);
 }
 
-/** Only to devices of people the sender shares a family with, or the sender's own other devices. */
+/**
+ * Only to devices of people the sender shares a family with, or the sender's own other devices.
+ * `later` runs the waiting-cap cleanup after the response (an Edge Function's `waitUntil`), so the
+ * sender doesn't wait for it.
+ */
 export async function storeEnvelopes(
   sender: { userId: string; deviceId: string },
   messages: { deviceId: string; ciphertext: string }[],
@@ -82,6 +86,7 @@ export async function storeEnvelopes(
     family,
     wake,
   }: { notify?: boolean; hint?: string; family?: boolean; wake?: boolean } = {},
+  later: (work: Promise<unknown>) => void = (work) => void work,
 ) {
   const deviceIds = [...new Set(messages.map((message) => message.deviceId))];
   // One copy per device: repeats would only fill that device's waiting cap.
@@ -102,7 +107,11 @@ export async function storeEnvelopes(
     )
     .returning();
 
-  await dropOverflow(sender.userId, deviceIds);
+  later(
+    dropOverflow(sender.userId, deviceIds).catch((error) =>
+      console.warn('Waiting cap failed', error instanceof Error ? error.message : ''),
+    ),
+  );
   await onEnvelopesStored(stored, { senderUserId: sender.userId, notify, hint, family, wake });
   // The sender only needs to know which copies were stored, not its own ciphertext back.
   return stored.map(({ id, recipientDeviceId }) => ({ id, recipientDeviceId }));

@@ -23,6 +23,7 @@ let current = '';
 vi.mock('../_shared/runtime', () => ({
   endpoints: {},
   serve: (routes: Route[]) => (served[current] = routes),
+  waitUntil: (work: Promise<unknown>) => void work,
 }));
 
 const services = vi.hoisted(() => ({
