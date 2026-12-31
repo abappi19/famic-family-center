@@ -10,24 +10,8 @@ export const updateProfileBody = t.Object(
   { minProperties: 1 },
 );
 
-/**
- * The password again, or for a Google member a fresh Google ID token, so a stolen unlocked phone
- * cannot delete the account in one tap.
- */
-export const deleteAccountBody = t.Object({
-  password: t.Optional(t.String({ maxLength: 256 })),
-  idToken: t.Optional(t.String({ maxLength: 4096 })),
-});
-
-export const changePasswordBody = t.Object({
-  current: t.Optional(t.String({ maxLength: 256 })),
-  next: t.String({ minLength: 8, maxLength: 256 }),
-  signOutOthers: t.Boolean(),
-});
-
-export const phoneBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
-
-export const googleLinkBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
+/** A fresh Google ID token, so a stolen unlocked phone cannot delete the account in one tap. */
+export const deleteAccountBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
 
 export const acceptPolicyBody = t.Object({
   version: t.String({ minLength: 1, maxLength: 16 }),

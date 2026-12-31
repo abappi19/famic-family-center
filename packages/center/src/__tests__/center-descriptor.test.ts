@@ -4,7 +4,7 @@ import { descriptorSigningInput, type CenterDescriptor } from '@famic/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { centerKeyFrom } from '../drivers/keys/env-keys.driver';
-import { GOOGLE_CLIENT_ID } from '../services/firebase-token.service';
+import { GOOGLE_CLIENT_ID } from '../services/google-token.service';
 import { call, joinFamily, registerDevice, signUp } from './api.fixture';
 import { verifies } from './center.fixture';
 

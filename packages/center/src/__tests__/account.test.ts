@@ -5,6 +5,9 @@ import { eq } from 'drizzle-orm';
 
 import { expenses, todoLists, todos } from '../db/schema';
 import { call, joinFamily, registerDevice, signUp } from './api.fixture';
+import { deleteMe, useFakeGoogle } from './google.fixture';
+
+useFakeGoogle();
 
 async function familyOfTwo() {
   const owner = await signUp('own');
@@ -53,27 +56,17 @@ describe('account export', () => {
 });
 
 describe('account deletion', () => {
-  it('needs the password, then signs out and leaves a former member behind', async () => {
+  it('needs a Google token, then signs out and leaves a former member behind', async () => {
     const { owner, member, familyId } = await familyOfTwo();
     await registerDevice(member.token);
     await addExpenseAndTodo(familyId, member.user.id);
 
-    expect(
-      (await call('DELETE', '/me', { token: member.token, body: { password: 'wrong' } })).status,
-    ).toBe(403);
-    // A wrong password must not end the session.
+    expect((await call('DELETE', '/me', { token: member.token, body: {} })).status).toBe(400);
+    // A refused delete must not end the session.
     expect((await call('GET', '/me', { token: member.token })).status).toBe(200);
-    expect(
-      (await call('DELETE', '/me', { token: member.token, body: { password: 'correct horse' } }))
-        .status,
-    ).toBe(200);
+    expect((await deleteMe(member)).status).toBe(200);
 
     expect((await call('GET', '/me', { token: member.token })).status).toBe(401);
-    const login = await call('POST', '/auth/login', {
-      body: { username: member.username, password: 'correct horse' },
-    });
-    expect(login.status).toBe(401);
-
     const detail = await call('GET', `/families/${familyId}`, { token: owner.token });
     expect(detail.body.members).toHaveLength(1);
     const devices = await call('GET', `/families/${familyId}/devices`, { token: owner.token });
@@ -88,18 +81,11 @@ describe('account deletion', () => {
 
   it('refuses while the user owns a family others are in, and deletes a family they are alone in', async () => {
     const { owner } = await familyOfTwo();
-    const blocked = await call('DELETE', '/me', {
-      token: owner.token,
-      body: { password: 'correct horse' },
-    });
-    expect(blocked.status).toBe(409);
+    expect((await deleteMe(owner)).status).toBe(409);
 
     const solo = await signUp('solo');
     const created = await call('POST', '/families', { token: solo.token, body: { name: 'Alone' } });
-    expect(
-      (await call('DELETE', '/me', { token: solo.token, body: { password: 'correct horse' } }))
-        .status,
-    ).toBe(200);
+    expect((await deleteMe(solo)).status).toBe(200);
     const again = await signUp('peek');
     expect(
       (await call('GET', `/families/${created.body.family.id}`, { token: again.token })).status,
@@ -112,18 +98,6 @@ describe('account deletion', () => {
       token: owner.token,
       body: { role: 'child' },
     });
-    const deleted = await call('DELETE', '/me', {
-      token: member.token,
-      body: { password: 'correct horse' },
-    });
-    expect(deleted.status).toBe(403);
-  });
-
-  it('limits password tries', async () => {
-    const { token } = await signUp('rate');
-    const statuses = [];
-    for (let i = 0; i < 6; i++)
-      statuses.push((await call('DELETE', '/me', { token, body: { password: 'wrong' } })).status);
-    expect(statuses).toEqual([403, 403, 403, 403, 403, 429]);
+    expect((await deleteMe(member)).status).toBe(403);
   });
 });

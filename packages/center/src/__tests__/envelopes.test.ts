@@ -2,9 +2,11 @@ import { verifyBundle } from '@famic/crypto';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_RETENTION_DAYS } from '../consts/retention.const';
+import { setDrivers } from '../drivers';
+import { noPublish } from '../drivers/publish/none-publish.driver';
 import { push } from '../services/push.service';
 
-import { call, fakeKey, joinFamily, registerDevice, signUp } from './api.fixture';
+import { call, fakeKey, joinFamily, newSession, registerDevice, signUp } from './api.fixture';
 
 /** Two people in one family, each with a registered device, plus a stranger. */
 async function setup() {
@@ -44,6 +46,32 @@ describe('bundles', () => {
     const second = await call('GET', `/users/${bob.user.id}/bundles`, { token: ana.token });
     expect(second.body.bundles[0].oneTimePrekey).toBeNull();
     expect(second.body.bundles[0].signedPrekey).toBe(bobDevice.signedPrekey);
+  });
+
+  it('tells the device to refill at 5 prekeys left and again at 0', async () => {
+    const { ana, bob, bobDevice } = await setup();
+    await call('POST', `/devices/${bobDevice.id}/prekeys`, {
+      token: bob.token,
+      body: { prekeys: [1, 2, 3, 4, 5, 6, 7, 8].map((keyId) => ({ keyId, publicKey: fakeKey() })) },
+    });
+    const sent: [string, object][] = [];
+    setDrivers({ publish: { publish: (topic, message) => sent.push([topic, message]) } });
+    const take = () => call('GET', `/users/${bob.user.id}/bundles`, { token: ana.token });
+    const lows = () => sent.filter(([, m]) => (m as { type: string }).type === 'prekeys-low');
+
+    await take();
+    await take();
+    expect(lows()).toHaveLength(0);
+    await take();
+    expect(lows()).toHaveLength(1);
+    expect(lows()[0]![0]).toBe(`d:${bobDevice.id}`);
+    for (let i = 0; i < 4; i++) await take();
+    expect(lows()).toHaveLength(1);
+    await take();
+    expect(lows()).toHaveLength(2);
+    await take();
+    expect(lows()).toHaveLength(2);
+    setDrivers({ publish: noPublish });
   });
 
   it('serves a bundle with valid signatures', async () => {
@@ -144,10 +172,8 @@ describe('envelopes', () => {
 
   it('keeps other devices’ copies when one device acknowledges', async () => {
     const { ana, bob, bobDevice } = await setup();
-    const login = await call('POST', '/auth/login', {
-      body: { username: bob.username, password: 'correct horse' },
-    });
-    const tablet = await registerDevice(login.body.token);
+    const tabletToken = await newSession(bob);
+    const tablet = await registerDevice(tabletToken);
 
     await call('POST', '/envelopes', {
       token: ana.token,
@@ -165,7 +191,7 @@ describe('envelopes', () => {
       body: { ids: phone.body.envelopes.map((e: any) => e.id) },
     });
 
-    const onTablet = await call('GET', '/envelopes', { token: login.body.token });
+    const onTablet = await call('GET', '/envelopes', { token: tabletToken });
     expect(onTablet.body.envelopes.map((e: any) => e.ciphertext)).toEqual(['for tablet']);
   });
 

@@ -1,12 +1,16 @@
 import { Elysia } from 'elysia';
 
+import { GOOGLE_ONLY } from '../../services/sign-in.service';
+import { status } from '../../utils/http-error.util';
 import { googleRoute } from './google.route';
-import { loginRoute } from './login.route';
 import { logoutRoute } from './logout.route';
-import { signupRoute } from './signup.route';
+
+const refuse = () => {
+  throw status(403, GOOGLE_ONLY);
+};
 
 export const authRoutes = new Elysia({ prefix: '/auth' })
-  .use(signupRoute)
-  .use(loginRoute)
+  .post('/signup', refuse)
+  .post('/login', refuse)
   .use(logoutRoute)
   .use(googleRoute);

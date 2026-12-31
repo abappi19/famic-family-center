@@ -203,7 +203,7 @@ describe('attachments', () => {
 
   it('refuses large bodies on every other route', async () => {
     const response = await app.handle(
-      new Request('http://famic.test/auth/login', {
+      new Request('http://famic.test/auth/google', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'content-length': String(3 * 1024 * 1024) },
         body: '{}',

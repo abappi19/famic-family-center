@@ -24,8 +24,6 @@ export type FamilyMember = {
   avatarHash?: string | null;
   role: FamilyRole;
   joinedAt: string;
-  phone: string | null;
-  phoneVerifiedAt: string | null;
   availability: 'busy' | 'away' | null;
 };
 

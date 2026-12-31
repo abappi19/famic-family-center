@@ -2,6 +2,10 @@ import { randomBytes } from 'node:crypto';
 
 import { generateIdentity, generateSignedPrekey } from '@famic/crypto';
 
+import { db } from '../db/client';
+import { users } from '../db/schema';
+import { createSession } from '../services/session.service';
+import { toPublicUser } from '../utils/public-user.util';
 import { app } from './app.fixture';
 
 type Json = Record<string, any>;
@@ -41,15 +45,19 @@ function nextIp() {
 
 let counter = 0;
 
+/** A member made straight in the database, with a session: Google sign-in is the only way in over HTTP. */
 export async function signUp(name = 'user') {
   counter += 1;
   const username = `${name}${counter}`;
-  const { body } = await call('POST', '/auth/signup', {
-    ip: `10.1.${Math.floor(counter / 250)}.${counter % 250}`,
-    body: { username, fullName: `${name} ${counter}`, password: 'correct horse' },
-  });
-  return { token: body.token as string, user: body.user as Json, username };
+  const [row] = await db
+    .insert(users)
+    .values({ username, fullName: `${name} ${counter}` })
+    .returning();
+  return { token: await createSession(row!.id), user: toPublicUser(row!) as Json, username };
 }
+
+/** Another session for a member made by `signUp`, as a second phone's sign-in would give. */
+export const newSession = (member: { user: Json }) => createSession(member.user.id);
 
 export const fakeKey = () => randomBytes(32).toString('base64');
 

@@ -116,8 +116,8 @@ const broadcast = (topic, token, payload) =>
   }).then((r) => r.status);
 
 const [A, B, C, F, devA, devB, devC] = Array.from({ length: 7 }, randomUUID);
-const seed = psql(`insert into users (id, username, full_name, password_hash) values
-  ('${A}','a-' || substr('${A}',1,8),'A','x'), ('${B}','b-' || substr('${B}',1,8),'B','x'), ('${C}','c-' || substr('${C}',1,8),'C','x');
+const seed = psql(`insert into users (id, username, full_name) values
+  ('${A}','a-' || substr('${A}',1,8),'A'), ('${B}','b-' || substr('${B}',1,8),'B'), ('${C}','c-' || substr('${C}',1,8),'C');
   insert into families (id, name, created_by) values ('${F}','t','${A}');
   insert into family_members (family_id, user_id, status) values ('${F}','${A}','active'), ('${F}','${B}','active');`);
 

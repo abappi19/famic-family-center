@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GOOGLE_CLIENT_ID } from '../services/firebase-token.service';
-import { verifyGoogleToken } from '../services/google-token.service';
+import { GOOGLE_CLIENT_ID, verifyGoogleToken } from '../services/google-token.service';
 import { CLIENT_ID, googleToken, nonceFor, useFakeGoogle } from './google.fixture';
 
 useFakeGoogle();

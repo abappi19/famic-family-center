@@ -34,22 +34,10 @@ export const BUDGETS = {
   // every request: a flood from one address, then one person across endpoints and devices
   wall: { key: 'ip', limit: 3000, windowMs: MINUTE },
   'user-all': { key: 'user', limit: 1200, windowMs: MINUTE },
-  // sign-in: a password guesser is slowed per address and per account, then locked out
-  'login-ip': { key: 'ip', limit: 20, windowMs: MINUTE },
-  'login-user': { key: 'input', limit: 10, windowMs: MINUTE },
-  'login-fail-user': { key: 'input', limit: 5, windowMs: 15 * MINUTE, lock: true },
-  'login-fail-user-day': { key: 'input', limit: 20, windowMs: 24 * HOUR, lock: true },
-  'login-fail-ip': { key: 'ip', limit: 20, windowMs: 15 * MINUTE, lock: true },
-  // many addresses guessing many accounts: the whole center's sign-in pauses for the hour
-  'login-fail-center': { key: 'none', limit: 100, windowMs: HOUR, lock: true },
-  signup: { key: 'ip', limit: 5, windowMs: MINUTE },
   // Google sign-in: a token can't be guessed, so only the address is slowed and locked, never the
   // account or the center (a center-wide lock would let anyone turn Google sign-in off)
   'google-ip': { key: 'ip', limit: 20, windowMs: MINUTE },
   'google-fail-ip': { key: 'ip', limit: 20, windowMs: 15 * MINUTE, lock: true },
-  password: { key: 'user', limit: 5, windowMs: MINUTE },
-  phone: { key: 'user', limit: 5, windowMs: MINUTE },
-  'google-link': { key: 'user', limit: 5, windowMs: MINUTE },
   'backup-key': { key: 'user', limit: 10, windowMs: MINUTE },
   'delete-me': { key: 'user', limit: 5, windowMs: MINUTE },
   // invites: a code nobody holds is a guess, so misses lock out per address and center-wide
@@ -98,19 +86,7 @@ export type BudgetName = keyof typeof BUDGETS;
 
 /** `METHOD route` (Elysia's pattern, no trailing slash) to the budgets it spends, in order. */
 export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
-  'POST /auth/login': [
-    'login-ip',
-    'login-user',
-    'login-fail-user',
-    'login-fail-user-day',
-    'login-fail-ip',
-    'login-fail-center',
-  ],
-  'POST /auth/signup': ['signup'],
   'POST /auth/google': ['google-ip', 'google-fail-ip'],
-  'PUT /me/password': ['password'],
-  'PUT /me/phone': ['phone'],
-  'PUT /me/google': ['google-link'],
   'GET /me/backup-key': ['backup-key'],
   'PUT /me/backup-key': ['backup-key'],
   'DELETE /me': ['delete-me'],

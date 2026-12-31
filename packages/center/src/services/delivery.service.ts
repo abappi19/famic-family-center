@@ -2,7 +2,7 @@ import { deviceTopic, type LiveEnvelope } from '@famic/shared';
 import { inArray, sql } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { devices, type envelopes } from '../db/schema';
+import { type AccessReason, devices, type envelopes } from '../db/schema';
 import { drivers } from '../drivers';
 import { push, type PushBatch } from './push.service';
 
@@ -122,8 +122,8 @@ export function untrackSocket(deviceId: string, socket: Closable) {
  * A signed-out or removed device stops hearing nudges at once, not when its socket next drops. A
  * realtime service with no sockets here hears `signed-out` on the device's topic instead.
  */
-export function closeDeviceSockets(deviceId: string) {
-  void publishTo([deviceId], { type: 'signed-out' });
-  for (const socket of sockets.get(deviceId) ?? []) socket.close(4401, 'Signed out');
+export function closeDeviceSockets(deviceId: string, reason?: AccessReason) {
+  void publishTo([deviceId], { type: 'signed-out', ...(reason && { reason }) });
+  for (const socket of sockets.get(deviceId) ?? []) socket.close(4401, reason ?? 'Signed out');
   sockets.delete(deviceId);
 }
