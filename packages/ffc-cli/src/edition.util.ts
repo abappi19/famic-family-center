@@ -1,8 +1,8 @@
 import { existsSync, statfsSync } from 'node:fs';
 import { availableParallelism, totalmem } from 'node:os';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 
-import { ffcHome } from './context.util.ts';
+import { ffcHome, liteHome } from './context.util.ts';
 
 export type Edition = 'lite' | 'full';
 
@@ -31,7 +31,8 @@ export function serverFacts(): ServerFacts {
   return {
     os: process.platform,
     arch: process.arch,
-    memory: totalmem(),
+    // A container's or LXC guest's limit, when it's below the machine's (0 when there is none).
+    memory: Math.min(totalmem(), process.constrainedMemory?.() || Infinity),
     cpus: availableParallelism(),
     freeDisk: bavail * bsize,
   };
@@ -69,7 +70,31 @@ export function pickEdition(f: ServerFacts, flag?: Edition): { edition: Edition;
   return {
     edition,
     reason: flag
-      ? `Lite center (--edition lite): ${machine}.`
+      ? `Lite center: ${machine}.`
       : `Small server, so the lite center: ${machine}, under the 1.5 GB the full stack needs. Pass --edition full to use the full stack.`,
   };
+}
+
+/** The edition this server already runs, from what ffc left in ffcHome(); null on a fresh one. */
+export function savedEdition(): Edition | null {
+  if (existsSync(join(liteHome(), 'center.env'))) return 'lite';
+  if (existsSync(join(ffcHome(), 'server', '.env'))) return 'full';
+  return null;
+}
+
+/**
+ * The edition for this run: `--edition`, else the one already running, else picked from the
+ * server. Moving an existing center to the other edition isn't built yet, so that throws.
+ */
+export function editionFor(flag?: Edition, facts = serverFacts()) {
+  // install.sh already chose, before it downloaded the lite or the full release.
+  const fromInstaller = process.env.FFC_EDITION;
+  if (!flag && (fromInstaller === 'lite' || fromInstaller === 'full')) flag = fromInstaller;
+  const saved = savedEdition();
+  if (saved && flag && flag !== saved)
+    throw new Error(
+      `This server already runs the ${saved} center. Moving it to ${flag} isn't built yet: leave out --edition to update it.`,
+    );
+  const picked = pickEdition(facts, flag ?? saved ?? undefined);
+  return saved && !flag ? { ...picked, reason: `This server runs the ${saved} center.` } : picked;
 }

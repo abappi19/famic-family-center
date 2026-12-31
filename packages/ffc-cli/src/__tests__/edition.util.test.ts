@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { pickEdition, type ServerFacts } from '../edition.util.ts';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { parseOptions } from '../args.util.ts';
+import { editionFor, pickEdition, type ServerFacts } from '../edition.util.ts';
 
 const MB = 1024 ** 2;
 const box = (memoryMb: number, more: Partial<ServerFacts> = {}): ServerFacts => ({
@@ -44,5 +49,41 @@ describe('pickEdition', () => {
 
   it('needs about 1 GB of free disk for lite', () => {
     expect(() => pickEdition(box(512, { freeDisk: 300 * MB }))).toThrow(/1 GB of free disk/);
+  });
+});
+
+describe('the edition on the command line and on updates', () => {
+  afterEach(() => {
+    delete process.env.FFC_HOME;
+  });
+
+  it('takes --edition with --server only, and lite only through Caddy', () => {
+    expect(parseOptions(['deploy', '--server', '--edition', 'lite', '--name', 'R'])).toMatchObject({
+      edition: 'lite',
+    });
+    expect(() => parseOptions(['deploy', '--local', '--edition', 'lite'])).toThrow(/--edition/);
+    expect(() => parseOptions(['deploy', '--server', '--edition', 'tiny'])).toThrow(/--edition/);
+    expect(() =>
+      parseOptions([
+        'deploy',
+        '--server',
+        '--edition',
+        'lite',
+        '--reach',
+        'funnel',
+        '--domain',
+        'a.b',
+      ]),
+    ).toThrow(/Caddy only/);
+  });
+
+  it('keeps the edition a server already runs, and refuses switching it', () => {
+    const home = mkdtempSync(join(tmpdir(), 'ffc-edition-'));
+    process.env.FFC_HOME = home;
+    expect(editionFor(undefined, box(512)).edition).toBe('lite');
+    mkdirSync(join(home, 'server'));
+    writeFileSync(join(home, 'server', '.env'), '');
+    expect(editionFor(undefined, box(1200)).edition).toBe('full');
+    expect(() => editionFor('lite', box(1200))).toThrow(/already runs the full center/);
   });
 });
