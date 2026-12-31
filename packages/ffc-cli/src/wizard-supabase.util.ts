@@ -1,4 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { confirm, log, password, select, text } from '@clack/prompts';
 
@@ -54,17 +57,46 @@ export async function prepareSupabase(env: NodeJS.ProcessEnv, known?: string): P
   }
   const ref = known ?? (await askProject(env));
   await turnOffRealtimePublicAccess(ref);
-  if (env.SUPABASE_DB_PASSWORD)
-    log.success(`${tag(2)} Database password from SUPABASE_DB_PASSWORD`);
-  else
-    env.SUPABASE_DB_PASSWORD = answer(
-      await password({
-        message: `${tag(2)} The project's database password (Project Settings, Database)`,
-        validate: (v) =>
-          v ? undefined : 'The database password is needed to push the migrations.',
-      }),
-    );
+  await askDbPassword(ref, env);
   return ref;
+}
+
+/** Only a password the database refused counts as wrong; a network error says nothing about it. */
+export const passwordRefused = (output: string) =>
+  /password authentication failed|failed SASL auth|28P01/i.test(output);
+
+/** Lists the project's migrations with the password in `env`: the cheapest call that logs in. */
+function dbPasswordWorks(ref: string, env: NodeJS.ProcessEnv): boolean {
+  const dir = mkdtempSync(join(tmpdir(), 'ffc-pw-'));
+  try {
+    mkdirSync(join(dir, 'supabase'));
+    const r = spawnSync('supabase', ['migration', 'list', `--remote=${ref}`, '--workdir', dir], {
+      env,
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    return r.status === 0 || !passwordRefused(`${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** The database password, from SUPABASE_DB_PASSWORD or the question, checked; three tries. */
+async function askDbPassword(ref: string, env: NodeJS.ProcessEnv) {
+  for (let left = 3; left > 0; left--) {
+    if (!env.SUPABASE_DB_PASSWORD)
+      env.SUPABASE_DB_PASSWORD = answer(
+        await password({
+          message: `${tag(2)} The project's database password (the one you chose when you made the project; reset it in Project Settings, Database)`,
+          validate: (v) =>
+            v ? undefined : 'The database password is needed to push the migrations.',
+        }),
+      );
+    if (wizardRun.dry || dbPasswordWorks(ref, env)) return;
+    delete env.SUPABASE_DB_PASSWORD;
+    log.error(`${tag(2)} Supabase refused that password. ${left - 1} tries left.`);
+  }
+  fail('The database password was wrong three times. Reset it in Project Settings, Database.');
 }
 
 /**

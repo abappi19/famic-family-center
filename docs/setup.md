@@ -47,7 +47,7 @@ Run this on your own laptop, not on a server, because the Supabase login opens a
 4. If you aren't logged in, the setup prints the sign-up link (in case you skipped the steps above) and your browser opens. Log in to Supabase and come back to the terminal when the page says you're done. You don't need to make an access token by hand. If you already have one, you can set `SUPABASE_ACCESS_TOKEN` before the line and the login is skipped.
 5. Pick your project from the list. If you have none, it prints the create-project link with a reminder to pick a nearby region and keep the password. If it isn't listed, choose "Another project" and paste its ref, the 20 letters in the dashboard address `supabase.com/dashboard/project/<ref>`.
 6. The setup turns off "Allow public access" in the project's Realtime settings. If Supabase refuses that, it prints the dashboard link, you switch the setting off, and press Enter.
-7. Type the database password from before. It is hidden as you type. To skip the question, set `SUPABASE_DB_PASSWORD` first.
+7. Type the database password from before. It is hidden as you type, and the setup tries it against your project right away. If Supabase refuses it, you can type it again, up to three times. To skip the question, set `SUPABASE_DB_PASSWORD` first.
 8. Type your family's name. The center takes it too. It can't be "Famic".
 9. Wait for the steps to finish. This takes a few minutes.
 
@@ -112,6 +112,7 @@ Fix the problem and run the install line again.
 | `Bun's installer needs unzip.`           | `sudo apt-get install -y unzip`.                                 |
 | `Cannot read the latest release`         | Check the internet connection.                                   |
 | `Logging in to Supabase failed.`         | Run `supabase login`, then run the install line again.           |
+| `Supabase refused that password.`        | Type it again, or reset it in Project Settings, Database.        |
 | `That is not a project ref.`             | Use the 20 lowercase letters from the dashboard address.         |
 | `Install the Supabase CLI: …`            | Install it (supabase.com/docs/guides/cli), then run again.       |
 | `Docker with Compose is missing.`        | On a Mac install Docker Desktop and start it, then run again.    |
