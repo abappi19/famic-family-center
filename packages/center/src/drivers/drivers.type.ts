@@ -19,7 +19,11 @@ export type FilesDriver = {
  * Center to device nudges. `topic` comes from `deviceTopic` in `@famic/shared`. A driver that sends
  * over the network returns the send, so an Edge Function can keep the isolate alive until it lands.
  */
-export type PublishDriver = { publish(topic: string, message: object): unknown };
+export type PublishDriver = {
+  publish(topic: string, message: object): unknown;
+  /** Several messages at once, where the driver can send them in one go (one SQL statement). */
+  publishMany?(items: { topic: string; message: object }[]): unknown;
+};
 
 /** Wakes devices that have no open connection. Never throws: a failed push must not fail a send. */
 export type PushDriver = {

@@ -10,10 +10,18 @@ import type { PublishDriver } from '../drivers.type';
  */
 export const realtimePublish: PublishDriver = {
   publish(topic, message) {
-    const event = (message as { type?: string }).type ?? 'message';
+    return realtimePublish.publishMany!([{ topic, message }]);
+  },
+  /** One statement for every message, however many devices it goes to. */
+  publishMany(items) {
+    const rows = items.map(({ topic, message }) => ({
+      topic,
+      event: (message as { type?: string }).type ?? 'message',
+      payload: message,
+    }));
     return db
       .execute(
-        sql`select realtime.send(${JSON.stringify(message)}::jsonb, ${event}, ${topic}, true)`,
+        sql`select realtime.send(m.payload, m.event, m.topic, true) from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as m(payload jsonb, event text, topic text)`,
       )
       .catch((error: { code?: string }) => console.warn('Realtime send failed', error.code ?? ''));
   },
