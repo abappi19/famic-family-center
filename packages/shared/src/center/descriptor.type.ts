@@ -28,6 +28,11 @@ export type CenterDescriptor = {
   signup: 'open' | 'invite';
   capabilities: CenterCapability[];
   limits: { maxUploadBytes: number };
+  /**
+   * The Google OAuth client IDs whose ID tokens sign in here. Absent (older centers, or none set)
+   * means no Google sign-in; the app uses Google only when this lists its own client ID.
+   */
+  googleClientIds?: string[];
   issuedAt: string;
   /** Ed25519 signature, base64url. */
   signature: string;

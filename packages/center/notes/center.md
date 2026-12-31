@@ -10,13 +10,15 @@ centers), the web console,
 - [x] A signed descriptor at `/.well-known/famic-center` with the API and realtime addresses
 - [x] Accounts: sign up, sign in, sign out, password change, phone number, avatar, export, a
       backup key, your own sharing policy
+- [x] Google sign-in: `POST /auth/google` creates the member from a Google ID token, and
+      `PUT /me/google` links Google to a password account. Off until famic's client ID is set
 - [x] Devices: register, keys and prekeys, push token, name, details, and the user directory with
       key bundles and avatars
 - [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery or after the
       retention days
 - [x] Live updates: a realtime token and channel, presence and last seen
-- [x] Families: the one family, members and roles, invites (single use, a week), the owner
-      handover, relationships, family devices, and a sync feed
+- [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
+      to an email), the owner handover, relationships, family devices, and a sync feed
 - [x] Attachments: encrypted uploads and downloads, within the center's upload cap
 - [x] GIF search and link previews, both through the center
 - [x] Sharing: policies, access, birthdates and link requests
@@ -40,6 +42,46 @@ The same routes serve both hosts. What differs per host is a driver: where files
 message is published to the phones, how push leaves. The center never sees message text, and
 push text names people and the family, never what anyone wrote.
 
+## Google sign-in
+
+The app gets a Google ID token from Android's Credential Manager and sends it to the center, which
+checks it offline against Google's published keys (`src/services/google-token.service.ts`, sharing
+the key cache in `jwks.service.ts` with the phone check). The token must:
+
+- be signed RS256 by a current Google key;
+- have an `aud` in the accepted client IDs and an `iss` of `https://accounts.google.com` or
+  `accounts.google.com`;
+- be unexpired and issued no more than 10 minutes ago;
+- carry `email_verified: true`;
+- carry the nonce `famic1.<centerId>.<random>` with this center's id.
+
+Every center accepts the same client ID, so without the nonce a token sent to one center would
+work at another. A center refuses a nonce that names a different center and remembers each nonce
+it accepts for 10 minutes, through the kv driver, so a token works once. The app asks Google for a
+fresh token on every call.
+
+The accepted client IDs are `GOOGLE_CLIENT_ID` in `firebase-token.service.ts`, famic's Web client
+in the `famic-app` project. A fork with its own client sets `GOOGLE_CLIENT_IDS` (comma-separated)
+instead. With no ID, Google sign-in answers 403, and the descriptor leaves out `googleClientIds`.
+
+- `POST /auth/google { idToken, invite?, adult?, policyVersion? }` returns `{ token, user }`. The
+  member is found by the Google account's `sub`, never by email. With no member yet, one is made
+  from the token: its full name, the email, and a random username nobody sees or types. Making one
+  follows the center's sign-up setting: on an invite-only center it needs a live invite, and an
+  invite locked to an email counts only for that email.
+- `PUT /me/google { idToken }` links Google to the signed-in account and returns `{ user }`. 409
+  when another account here has that Google account or its email, without saying which. There's no
+  unlink.
+- `POST /families/:id/invites { email? }` locks the invite to that email (stored lowercase; the
+  admin sees it in the invite list). The preview says only `emailLocked: true`. The Google account
+  with that email joins at once, as an active member, with no approval. Any other account gets 403
+  with `code: 'invite-email'` before the invite is used, so the invite stays live and the 403 doesn't
+  count toward the invite lockouts.
+
+The center stores the `sub` and email only for members who use Google, and an invite's address
+until it's used, revoked or expired. `/me` and the export show your own email. Other members never
+see it. Deleting the account clears both.
+
 ## Rate limits
 
 Every limit is one line in `src/services/rate-budget.const.ts`: who it counts (address, user,
@@ -54,7 +96,10 @@ setup token) or a 404 (an invite code nobody holds). Once it fills, the route re
 username or the whole center until the window ends, even when the right password comes in. Sign-in
 locks a username after 5 failures in 15 minutes and after 20 in a day. Each address gets 20 failed
 sign-ins in 15 minutes, and the center as a whole gets 100 an hour, so a botnet spread over many
-addresses gains nothing. An address gets 10 invite misses an hour, and the center gets 100. The
+addresses gains nothing. An address gets 10 invite misses an hour, and the center gets 100. Google
+sign-in is 20 a minute per address, and 20 bad tokens in 15 minutes lock the address. It has no
+per-account or center-wide lock: a Google token can't be guessed, and a center-wide lock would let
+anyone turn Google sign-in off for everyone. Linking Google is 5 a minute per user. The
 operator password locks after 5 failures in 15 minutes per address, 20 an hour center-wide and 50 a
 day. A wake push past 20 in 10 minutes from one sender is sent without the wake.
 

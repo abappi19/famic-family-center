@@ -47,6 +47,28 @@ describe('center descriptor, envelope count and deep health', () => {
     expect(second.signature).toBe(first.signature);
   });
 
+  it('lists the Google client IDs, signed, and leaves them out when there are none', async () => {
+    process.env.FAMIC_CENTER_KEY = randomBytes(32).toString('base64url');
+    const none = (await call('GET', '/.well-known/famic-center')).body as CenterDescriptor;
+    expect('googleClientIds' in none).toBe(false);
+
+    process.env.FAMIC_CENTER_KEY = randomBytes(32).toString('base64url');
+    process.env.GOOGLE_CLIENT_IDS =
+      'one.apps.googleusercontent.com, two.apps.googleusercontent.com';
+    try {
+      const listed = (await call('GET', '/.well-known/famic-center')).body as CenterDescriptor;
+      expect(listed.googleClientIds).toEqual([
+        'one.apps.googleusercontent.com',
+        'two.apps.googleusercontent.com',
+      ]);
+      expect(verifies(listed.publicKey, descriptorSigningInput(listed), listed.signature)).toBe(
+        true,
+      );
+    } finally {
+      delete process.env.GOOGLE_CLIENT_IDS;
+    }
+  });
+
   it('answers 404 for a center with no key', async () => {
     expect((await call('GET', '/.well-known/famic-center')).status).toBe(404);
   });
