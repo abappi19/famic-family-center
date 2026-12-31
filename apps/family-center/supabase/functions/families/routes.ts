@@ -17,6 +17,7 @@ import {
 import { announceMemberEvent } from '@famic/center/services/family-events.service';
 import {
   approveMember,
+  assertMayCreateFamily,
   createFamily,
   deleteFamily,
   getFamily,
@@ -51,9 +52,10 @@ export const routes = [
     path: '/families',
     auth: true,
     body: createFamilyBody,
-    handle: async ({ auth, body }) => ({
-      family: { ...(await createFamily(auth.user.id, body)), role: 'admin' },
-    }),
+    handle: async ({ auth, body }) => {
+      await assertMayCreateFamily();
+      return { family: { ...(await createFamily(auth.user.id, body)), role: 'admin' } };
+    },
   }),
   route({
     method: 'GET',

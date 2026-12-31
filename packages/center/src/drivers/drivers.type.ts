@@ -24,9 +24,15 @@ export type PublishDriver = { publish(topic: string, message: object): unknown }
 /** Pushes to devices that have no open connection. Never throws. */
 export type PushDriver = ReturnType<typeof createPush>;
 
-/** Fixed-window counters shared by every worker of the center. */
+/** One counter in a batch: `by` 1 spends from it, 0 only reads it. */
+export type KvHit = { key: string; windowMs: number; by: 0 | 1 };
+
+/**
+ * Fixed-window counters shared by every worker of the center. One call counts a whole batch (each
+ * key once) and answers in the same order.
+ */
 export type KvDriver = {
-  hit(key: string, windowMs: number, now: number): Promise<{ count: number; resetAt: number }>;
+  hit(hits: KvHit[], now: number): Promise<{ count: number; resetAt: number }[]>;
 };
 
 /** Turns an uploaded profile photo into what is stored and served. Throws when it can't read it. */

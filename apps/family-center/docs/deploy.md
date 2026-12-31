@@ -68,14 +68,15 @@ A rerun updates the functions and migrations and keeps the center's keys, so pho
 
 Set as function secrets from `packages/ffc-cli/src/secrets.const.ts`, one line each.
 
-| Name                  | What it is                                                                        | Rotated on redeploy |
-| --------------------- | --------------------------------------------------------------------------------- | ------------------- |
-| `FAMIC_CENTER_KEY`    | Ed25519 seed (base64url). Signs the center's descriptor.                          | no                  |
-| `FAMIC_REALTIME_JWK`  | ES256 private JWK. Signs realtime tokens.                                         | no                  |
-| `FAMIC_CRON_SECRET`   | Bearer token the cron job sends to `/internal/retention`.                         | no                  |
-| `FAMIC_SETUP_TOKEN`   | One-time token the command uses to reserve the owner invite.                      | yes                 |
-| `FAMIC_PUBLIC_URL`    | The API address devices use, `https://<ref>.supabase.co/functions/v1`.            | yes                 |
-| `FCM_SERVICE_ACCOUNT` | The Firebase service account JSON on one line. Only with `--fcm-service-account`. | no (kept)           |
+| Name                    | What it is                                                                                                                                                                                        | Rotated on redeploy |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `FAMIC_CENTER_KEY`      | Ed25519 seed (base64url). Signs the center's descriptor.                                                                                                                                          | no                  |
+| `FAMIC_REALTIME_JWK`    | ES256 private JWK. Signs realtime tokens.                                                                                                                                                         | no                  |
+| `FAMIC_CRON_SECRET`     | Bearer token the cron job sends to `/internal/retention`.                                                                                                                                         | no                  |
+| `FAMIC_SETUP_TOKEN`     | One-time token the command uses to reserve the owner invite.                                                                                                                                      | yes                 |
+| `FAMIC_PUBLIC_URL`      | The API address devices use, `https://<ref>.supabase.co/functions/v1`.                                                                                                                            | yes                 |
+| `FAMIC_FUNCTION_REGION` | The project's region (`us-east-2`), read from the Management API. The descriptor publishes it as `endpoints.region`, and devices send it as `x-region` so the functions run next to the database. | yes                 |
+| `FCM_SERVICE_ACCOUNT`   | The Firebase service account JSON on one line. Only with `--fcm-service-account`.                                                                                                                 | no (kept)           |
 
 ## Push
 

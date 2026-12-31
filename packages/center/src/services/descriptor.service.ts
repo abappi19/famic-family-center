@@ -1,9 +1,4 @@
-import {
-  descriptorSigningInput,
-  type CenterSettings,
-  type CenterDescriptor,
-  type RealtimeEndpoint,
-} from '@famic/shared';
+import { descriptorSigningInput, type CenterSettings, type CenterDescriptor } from '@famic/shared';
 
 import { env } from '../config/env.service';
 import { CENTER_VERSION, PROTOCOL } from '../consts/center.const';
@@ -11,7 +6,7 @@ import { drivers } from '../drivers';
 import { capabilitiesOf } from './center-capabilities.service';
 import { loadSettings } from './center-settings.service';
 
-export type CenterEndpoints = { api: string; realtime: RealtimeEndpoint };
+export type CenterEndpoints = CenterDescriptor['endpoints'];
 
 /** The last one signed. The settings object is replaced on each reload, so it marks a new load. */
 let signed: {

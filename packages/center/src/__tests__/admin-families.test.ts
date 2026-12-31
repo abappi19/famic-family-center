@@ -14,11 +14,11 @@ describe('admin family invite', () => {
     const second = await admin('POST', '/families', { token, body: { name: 'Other' } });
     expect(second.body).toEqual(first.body);
 
-    // Once a family exists, the invite is a normal one into it.
+    // Once the owner redeemed it, the invite is a normal one into that family.
     const owner = await signUp('owner');
-    const created = await call('POST', '/families', { token: owner.token, body: { name: 'Real' } });
+    await call('POST', `/invites/${first.body.invite.code}`, { token: owner.token });
     const third = await admin('POST', '/families', { token, body: { name: 'Again' } });
-    expect(third.body.familyId).toBe(created.body.family.id);
+    expect(third.body.familyId).toBe(first.body.familyId);
     expect(third.body.invite.code).not.toBe(first.body.invite.code);
   });
 });

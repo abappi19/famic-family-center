@@ -6,6 +6,7 @@ import {
   clearFirebaseKeyCache,
   FIREBASE_JWKS_URL,
   FIREBASE_PROJECT_ID,
+  verifyPhoneToken,
 } from '../services/firebase-token.service';
 import { call, signUp } from './api.fixture';
 
@@ -82,6 +83,13 @@ describe('phone verification', () => {
     expect((await verify(me.token, forged)).status).toBe(401);
     expect((await verify(me.token, idToken({}, 'unknown-kid'))).status).toBe(401);
     expect((await verify(me.token, 'not-a-jwt')).status).toBe(401);
+  });
+
+  it('fetches the keys once for a burst of made-up key ids', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    for (let i = 0; i < 5; i++) await verifyPhoneToken(idToken({}, `made-up-${i}`)).catch(() => {});
+    expect(fetched.mock.calls.filter(([url]) => String(url) === FIREBASE_JWKS_URL)).toHaveLength(1);
+    fetched.mockRestore();
   });
 
   it('refuses a number already verified on another account with 409', async () => {

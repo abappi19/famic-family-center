@@ -2,6 +2,7 @@ import { attachmentParams, uploadAttachmentQuery } from '@famic/center/schemas/a
 import {
   ackAttachment,
   fetchAttachment,
+  readUpload,
   storeAttachment,
 } from '@famic/center/services/attachment.service';
 import { requireDevice } from '@famic/center/services/own-device.service';
@@ -18,7 +19,7 @@ serve([
     // The body is the raw ciphertext, so the handler doesn't parse it (it isn't JSON).
     handle: async ({ auth, query, request }) => {
       requireDevice(auth.deviceId);
-      const bytes = new Uint8Array(await request.arrayBuffer());
+      const bytes = await readUpload(request);
       return { attachment: await storeAttachment(auth.user.id, query.to.split(','), bytes) };
     },
   }),

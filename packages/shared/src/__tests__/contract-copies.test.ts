@@ -36,7 +36,7 @@ const COPIES: Record<string, string> = {
   'shared/src/repeat.util.ts': '785f70902c56e5f4',
   'shared/src/relationship.util.ts': '9f59dc222bf3a36e',
   'shared/src/center/admin-api.type.ts': 'f0286b36c653d972',
-  'shared/src/center/descriptor.type.ts': 'd6ebc298993e6a45',
+  'shared/src/center/descriptor.type.ts': '8ccbcf2b6bed49ab',
   'shared/src/center/directory.type.ts': 'b57716dffcff5be0',
   'shared/src/center/realtime.type.ts': 'bf75e8fac2f7010d',
   'shared/src/center/join-link.util.ts': '94fe5ecb0d0d5dda',

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setDrivers } from '@famic/center/drivers/index';
 import { memoryKv } from '@famic/center/drivers/kv/memory-kv.driver';
 import { attachmentParams } from '@famic/center/schemas/attachment.schema';
+import { BUDGETS } from '@famic/center/services/rate-budget.const';
 import { status } from '@famic/center/utils/http-error.util';
 
 import { createHandler, route } from '../handler';
@@ -40,6 +41,13 @@ const handle = createHandler(
       handle: ({ params }) => ({ id: params.id }),
     }),
     route({ method: 'GET', path: '/me', auth: true, handle: ({ auth }) => auth.user }),
+    route({
+      method: 'GET',
+      path: '/invites/:code',
+      handle: () => {
+        throw status(404, { error: 'No such invite' });
+      },
+    }),
     route({
       method: 'GET',
       path: '/fail/:kind',
@@ -149,6 +157,17 @@ describe('errors', () => {
     vi.spyOn(console, 'error').mockImplementationOnce(() => {});
     const boom = await call('GET', '/fail/boom');
     expect([boom.status, await boom.json()]).toEqual([500, { error: 'Something went wrong' }]);
+  });
+});
+
+describe('lockouts', () => {
+  it('counts misses on a guessing route and then refuses the address', async () => {
+    const pinned = { headers: { 'cf-connecting-ip': '10.9.0.1' } };
+    for (let i = 0; i < BUDGETS['invite-miss-ip'].limit; i++)
+      expect((await call('GET', `/invites/GUESS${i}`, pinned)).status).toBe(404);
+    const locked = await call('GET', '/invites/GUESSX', pinned);
+    expect(locked.status).toBe(429);
+    expect(Number(locked.headers.get('retry-after'))).toBeGreaterThan(60);
   });
 });
 

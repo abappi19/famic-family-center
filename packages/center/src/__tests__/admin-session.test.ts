@@ -52,16 +52,20 @@ describe('admin claim and sessions', () => {
     );
   });
 
-  it('limits sign-in attempts per address', async () => {
+  it('locks an address out after 5 wrong passwords, even for the right one', async () => {
     const ip = '10.200.0.1';
     const statuses: number[] = [];
-    for (let i = 0; i < 11; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       statuses.push(
         (await admin('POST', '/session', { ip, body: { operatorPassword: 'x' } })).status,
       );
     }
-    expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
-    expect(statuses[10]).toBe(429);
+    expect(statuses.every((s) => s === 401)).toBe(true);
+    const locked = await admin('POST', '/session', {
+      ip,
+      body: { operatorPassword: OPERATOR_PASSWORD },
+    });
+    expect(locked.status).toBe(429);
   });
 
   it('refuses a missing, unknown or expired token, and writes without X-Famic-Admin', async () => {

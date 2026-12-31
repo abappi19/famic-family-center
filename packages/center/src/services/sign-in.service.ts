@@ -5,6 +5,9 @@ import { devices, users } from '../db/schema';
 import { status } from '../utils/http-error.util';
 import { toPublicUser } from '../utils/public-user.util';
 import { deleteDevices } from './device.service';
+import { findOwnerInvite } from './admin/redeem-owner-invite.service';
+import { loadSettings } from './center-settings.service';
+import { findLiveInvite } from './invite.service';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './password.service';
 import { createSession, deleteSession } from './session.service';
 
@@ -14,9 +17,20 @@ export type SignUpInput = {
   password: string;
   adult?: boolean;
   policyVersion?: string;
+  invite?: string;
 };
 
+/** An invite-only center takes sign-ups only from someone holding a live invite or the owner invite. */
+async function assertMaySignUp(invite: string | undefined) {
+  if ((await loadSettings()).signup !== 'invite') return;
+  const held =
+    invite && ((await findOwnerInvite(invite)) || (await findLiveInvite(invite).catch(() => null)));
+  if (!held)
+    throw status(403, { error: 'This center is invite only. Open your invite link to sign up.' });
+}
+
 export async function signUp(input: SignUpInput) {
+  await assertMaySignUp(input.invite);
   const [user] = await db
     .insert(users)
     .values({

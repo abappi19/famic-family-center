@@ -8,11 +8,18 @@ export const FIREBASE_JWKS_URL =
 /** Leeway for the phone's clock against ours. */
 const SKEW_S = 60;
 
-let cached: { keys: Map<string, CryptoKey>; expiresAt: number } | null = null;
+let cached: { keys: Map<string, CryptoKey>; expiresAt: number; fetchedAt: number } | null = null;
+
+/** An unknown `kid` refetches Google's keys at most this often, so made-up ones can't flood it. */
+const REFETCH_MS = 60_000;
 
 /** Google's signing keys for Firebase ID tokens, kept for as long as its Cache-Control says. */
 async function signingKeys(kid: string): Promise<CryptoKey | undefined> {
-  if (cached && cached.expiresAt > Date.now() && cached.keys.has(kid)) return cached.keys.get(kid);
+  const now = Date.now();
+  if (cached && cached.expiresAt > now) {
+    if (cached.keys.has(kid)) return cached.keys.get(kid);
+    if (now - cached.fetchedAt < REFETCH_MS) return undefined;
+  }
   const response = await fetch(FIREBASE_JWKS_URL, { signal: AbortSignal.timeout(5000) }).catch(
     () => null,
   );
@@ -34,7 +41,7 @@ async function signingKeys(kid: string): Promise<CryptoKey | undefined> {
         ] as const,
     ),
   );
-  cached = { keys: new Map(imported), expiresAt: Date.now() + (maxAge || 3600) * 1000 };
+  cached = { keys: new Map(imported), expiresAt: now + (maxAge || 3600) * 1000, fetchedAt: now };
   return cached.keys.get(kid);
 }
 

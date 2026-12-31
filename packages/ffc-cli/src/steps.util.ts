@@ -3,13 +3,18 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Context } from './context.util.ts';
-import { accessToken, ensureRealtimeKey } from './hosted-key.util.ts';
+import {
+  accessToken,
+  disableAuthSignup,
+  ensureRealtimeKey,
+  projectRegion,
+} from './hosted-key.util.ts';
 import { ensureLocalSigningKey } from './local-keys.util.ts';
 import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { restartLocalServe } from './local-serve.util.ts';
 import { printOwnerInvite, reserveOwnerInvite, waitForHealth } from './owner-invite.util.ts';
 import { type Cmd, output, supabase } from './run.util.ts';
-import { FCM_SECRET, SECRETS, SETUP_TOKEN } from './secrets.const.ts';
+import { FCM_SECRET, SECRETS, SETUP_TOKEN, trustProxy } from './secrets.const.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { stage } from './stage.util.ts';
 import { readEnvFile, readServiceAccount, resolveSecrets, writeEnvFile } from './state.util.ts';
@@ -100,7 +105,13 @@ export function deploySteps(c: Context, log = console.log): Step[] {
         for (const { name } of SECRETS)
           if (!(name in have) && new RegExp(`\\b${name}\\b`).test(out)) have[name] = '';
       }
-      values = resolveSecrets(have, c.centerUrl);
+      values = {
+        ...resolveSecrets(have, c.centerUrl),
+        TRUST_PROXY: trustProxy(c.local ? 'local' : 'hosted'),
+      };
+      // Devices send it as `x-region`, so the functions run next to the database, not the caller.
+      const token = c.local ? null : accessToken();
+      if (token) values.FAMIC_FUNCTION_REGION = await projectRegion(c.ref as string, token);
       writeEnvFile(c.secretsFile, values);
       if (!c.local) await sh(setSecrets);
     },
@@ -153,6 +164,16 @@ export function deploySteps(c: Context, log = console.log): Step[] {
             'Run supabase login, or set SUPABASE_ACCESS_TOKEN, to check the realtime key.',
           );
         log(`Realtime key: ${await ensureRealtimeKey(c.ref as string, jwk, token)}`);
+      },
+    });
+    add({
+      title: 'Turn off Supabase Auth sign-ups (famic has its own accounts)',
+      note: `PATCH https://api.supabase.com/v1/projects/${c.ref}/config/auth { disable_signup: true }`,
+      run: async () => {
+        const token = accessToken();
+        if (!token)
+          throw new Error('Run supabase login, or set SUPABASE_ACCESS_TOKEN, to update auth.');
+        await disableAuthSignup(c.ref as string, token);
       },
     });
     const deploy = at(['functions', 'deploy', ...c.functionNames, '--no-verify-jwt', '--use-api']);

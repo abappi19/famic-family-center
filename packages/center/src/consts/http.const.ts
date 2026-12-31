@@ -24,4 +24,6 @@ export const CORS_HEADERS = [
   'content-type',
   'x-famic-version',
   'x-famic-protocol',
+  // Supabase runs the function in this region (the descriptor's `endpoints.region`).
+  'x-region',
 ];
