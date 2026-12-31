@@ -166,6 +166,17 @@ export async function acknowledgeEnvelopes(deviceId: string, ids: string[]) {
   return deleted.length;
 }
 
+/**
+ * `POST /envelopes/pull`: acknowledges `ack`, then answers the next page as `GET /envelopes` does,
+ * so a pull of n pages costs n + 1 requests instead of 2n.
+ */
+export async function pullPage(deviceId: string, ack: string[] = []) {
+  await acknowledgeEnvelopes(deviceId, ack);
+  const rows = await pendingEnvelopes(deviceId);
+  // How many were dropped past the cap; the client says so in the thread.
+  return { envelopes: rows, hasMore: rows.length === PULL_LIMIT, dropped: takeDropped(deviceId) };
+}
+
 /** Messages waiting for this device that someone should hear about, for a badge without a pull. */
 export async function pendingCount(deviceId: string) {
   const [row] = await db

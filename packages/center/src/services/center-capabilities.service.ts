@@ -12,6 +12,7 @@ export function capabilitiesOf(settings: CenterSettings): CenterCapability[] {
     ['linkPreviews', settings.linkPreviews],
     ['calls:turn', !!env.turnSecret],
     ['directory', true],
+    ['envelopes:ack', true],
   ];
   return offered.filter(([, on]) => on).map(([name]) => name);
 }

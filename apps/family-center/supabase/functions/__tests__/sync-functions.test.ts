@@ -166,6 +166,7 @@ describe('auth is required', () => {
     ['envelopes', 'GET', '/envelopes'],
     ['envelopes', 'POST', '/envelopes'],
     ['envelopes', 'POST', '/envelopes/ack'],
+    ['envelopes', 'POST', '/envelopes/pull'],
     ['envelopes', 'GET', '/envelopes/count'],
     ['attachments', 'POST', `/attachments?to=${DEVICE}`],
     ['attachments', 'GET', `/attachments/${DEVICE}`],

@@ -1,5 +1,8 @@
 import { t, uuid } from '../utils/schema.util';
 
+/** Envelope ids this device has, so the center deletes them. */
+const ackIds = t.Array(uuid(), { maxItems: 500 });
+
 export const sendEnvelopesBody = t.Object({
   messages: t.Array(
     t.Object({
@@ -20,6 +23,11 @@ export const sendEnvelopesBody = t.Object({
   family: t.Optional(t.Boolean()),
   /** A silent wake push sent in every mode (sharing requests), so the phone can answer. */
   wake: t.Optional(t.Boolean()),
+  /** Acknowledged with the send, saving a `POST /envelopes/ack` (capability `envelopes:ack`). */
+  ack: t.Optional(ackIds),
 });
 
-export const ackEnvelopesBody = t.Object({ ids: t.Array(uuid(), { maxItems: 500 }) });
+export const ackEnvelopesBody = t.Object({ ids: ackIds });
+
+/** `POST /envelopes/pull`: acknowledges `ack`, then answers the next page. */
+export const pullEnvelopesBody = t.Object({ ack: t.Optional(ackIds) });
