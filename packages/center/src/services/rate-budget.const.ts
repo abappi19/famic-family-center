@@ -43,6 +43,10 @@ export const BUDGETS = {
   // many addresses guessing many accounts: the whole center's sign-in pauses for the hour
   'login-fail-center': { key: 'none', limit: 100, windowMs: HOUR, lock: true },
   signup: { key: 'ip', limit: 5, windowMs: MINUTE },
+  // Google sign-in: a token can't be guessed, so only the address is slowed and locked, never the
+  // account or the center (a center-wide lock would let anyone turn Google sign-in off)
+  'google-ip': { key: 'ip', limit: 20, windowMs: MINUTE },
+  'google-fail-ip': { key: 'ip', limit: 20, windowMs: 15 * MINUTE, lock: true },
   password: { key: 'user', limit: 5, windowMs: MINUTE },
   phone: { key: 'user', limit: 5, windowMs: MINUTE },
   'backup-key': { key: 'user', limit: 10, windowMs: MINUTE },
@@ -101,6 +105,7 @@ export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
     'login-fail-center',
   ],
   'POST /auth/signup': ['signup'],
+  'POST /auth/google': ['google-ip', 'google-fail-ip'],
   'PUT /me/password': ['password'],
   'PUT /me/phone': ['phone'],
   'GET /me/backup-key': ['backup-key'],

@@ -32,6 +32,21 @@ export function normaliseCode(code: string) {
   return code.replace(/[\s-]/g, '').toUpperCase();
 }
 
+/**
+ * A locked invite is only for the Google account with its email. Thrown before the invite is used
+ * up, as 403 so the invite lockouts don't count it.
+ */
+export function assertInviteEmail(
+  invite: { email: string | null },
+  email: string | null | undefined,
+) {
+  if (invite.email && invite.email !== email)
+    throw status(403, {
+      error: 'This invite is for a different Google account.',
+      code: 'invite-email',
+    });
+}
+
 export async function findLiveInvite(code: string) {
   const [invite] = await db
     .select()
