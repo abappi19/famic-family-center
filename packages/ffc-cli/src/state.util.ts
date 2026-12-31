@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { SECRETS } from './secrets.const.ts';
+import { SECRETS, TURN_HOST, TURN_SECRET } from './secrets.const.ts';
 
 /** `NAME=value` lines; the value runs to the end of the line (a JWK has `=` in it). */
 export function readEnvFile(file: string): Record<string, string> {
@@ -36,4 +36,16 @@ export function resolveSecrets(
     else if (have[s.name]) values[s.name] = have[s.name];
   }
   return values;
+}
+
+/**
+ * Records the call relay in the state file the deploy reads, or clears it (`relay` null). The deploy
+ * sets whatever it finds there as function secrets, so calls use the relay or stay direct-only.
+ */
+export function saveRelay(file: string, relay: { host: string; secret: string } | null) {
+  const have = readEnvFile(file);
+  delete have[TURN_HOST];
+  delete have[TURN_SECRET];
+  if (relay) Object.assign(have, { [TURN_HOST]: relay.host, [TURN_SECRET]: relay.secret });
+  if (Object.keys(have).length || existsSync(file)) writeEnvFile(file, have);
 }

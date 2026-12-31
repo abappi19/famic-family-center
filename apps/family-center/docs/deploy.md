@@ -58,7 +58,7 @@ Set as function secrets from `packages/ffc-cli/src/secrets.const.ts`, one line e
 | `FAMIC_SETUP_TOKEN`     | One-time token the command uses to reserve the owner invite.                                                                                                                                      | yes                 |
 | `FAMIC_PUBLIC_URL`      | The API address devices use, `https://<ref>.supabase.co/functions/v1`.                                                                                                                            | yes                 |
 | `FAMIC_TURN_SECRET`     | Optional. coturn's `static-auth-secret`; with it the center hands out TURN logins and lists `calls:turn`.                                                                                         |
-| `FAMIC_TURN_HOST`       | Optional. The host of a TURN server that runs elsewhere. Default: the host of `FAMIC_PUBLIC_URL`.                                                                                                 |
+| `FAMIC_TURN_HOST`       | Optional. The host of a TURN server that runs elsewhere. The setup asks for it, and for the secret, on a Supabase project. Default: the host of `FAMIC_PUBLIC_URL`.                               |
 | `FAMIC_FUNCTION_REGION` | The project's region (`us-east-2`), read from the Management API. The descriptor publishes it as `endpoints.region`, and devices send it as `x-region` so the functions run next to the database. | yes                 |
 
 ## Push

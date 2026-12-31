@@ -5,9 +5,12 @@ import { join } from 'node:path';
 
 import { confirm, log, password, select, text } from '@clack/prompts';
 
+import { ffcHome } from './context.util.ts';
 import { accessToken, ensureRealtimePrivate } from './hosted-key.util.ts';
 import { act, answer, check, fail, tag, wizardRun } from './milestone.util.ts';
 import { exec } from './run.util.ts';
+import { TURN_HOST, TURN_SECRET } from './secrets.const.ts';
+import { readEnvFile, saveRelay } from './state.util.ts';
 
 const version = (bin: string, ...args: string[]) => {
   const r = spawnSync(bin, args, { encoding: 'utf8' });
@@ -58,7 +61,42 @@ export async function prepareSupabase(env: NodeJS.ProcessEnv, known?: string): P
   const ref = known ?? (await askProject(env));
   await turnOffRealtimePublicAccess(ref);
   await askDbPassword(ref, env);
+  await askRelay(ref);
   return ref;
+}
+
+/**
+ * Optional call relay (TURN). Without one, calls connect directly and fail on some networks. A rerun
+ * offers what the last run saved; answering no clears it.
+ */
+async function askRelay(ref: string) {
+  if (wizardRun.dry) return log.info(`${tag(2)} Dry run: would ask about a call relay (TURN)`);
+  const file = join(ffcHome(), `.hosted-${ref}.env`);
+  const had = readEnvFile(file);
+  const yes = answer(
+    await confirm({
+      message: `${tag(2)} Calls work best with a relay (TURN). Do you have one? You need its host and shared secret.`,
+      initialValue: !!had[TURN_HOST],
+    }),
+  );
+  if (!yes) return saveRelay(file, null);
+  const host = answer(
+    await text({
+      message: `${tag(2)} The relay's host, like turn.example.com or 203.0.113.7`,
+      initialValue: had[TURN_HOST],
+      validate: (v) =>
+        /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(v?.trim() ?? '')
+          ? undefined
+          : 'Type a host name or IP address.',
+    }),
+  ).trim();
+  const secret = answer(
+    await password({
+      message: `${tag(2)} Its shared secret (coturn's static-auth-secret)${had[TURN_SECRET] ? '. Press Enter to keep the saved one' : ''}`,
+      validate: (v) => (v || had[TURN_SECRET] ? undefined : 'The relay needs its secret.'),
+    }),
+  );
+  saveRelay(file, { host, secret: secret || (had[TURN_SECRET] as string) });
 }
 
 /** Only a password the database refused counts as wrong; a network error says nothing about it. */

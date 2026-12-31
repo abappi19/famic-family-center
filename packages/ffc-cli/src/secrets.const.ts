@@ -20,6 +20,9 @@ export const SETUP_TOKEN = 'FAMIC_SETUP_TOKEN';
 /** coturn's shared secret on a server with Caddy; the center makes TURN logins from it. Kept. */
 export const TURN_SECRET = 'FAMIC_TURN_SECRET';
 
+/** A relay on another machine (the wizard asks for it on a Supabase project). Kept. */
+export const TURN_HOST = 'FAMIC_TURN_HOST';
+
 /**
  * Which header the center reads the caller's address from (`clientIp` in `@famic/center`): what
  * Cloudflare sets for a Supabase project and a tunnel, the entry Caddy or Funnel vouches for in

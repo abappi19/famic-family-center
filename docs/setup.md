@@ -48,8 +48,37 @@ Run this on your own laptop, not on a server, because the Supabase login opens a
 5. Pick your project from the list. If you have none, it prints the create-project link with a reminder to pick a nearby region and keep the password. If it isn't listed, choose "Another project" and paste its ref, the 20 letters in the dashboard address `supabase.com/dashboard/project/<ref>`.
 6. The setup turns off "Allow public access" in the project's Realtime settings. If Supabase refuses that, it prints the dashboard link, you switch the setting off, and press Enter.
 7. Type the database password from before. It is hidden as you type, and the setup tries it against your project right away. If Supabase refuses it, you can type it again, up to three times. To skip the question, set `SUPABASE_DB_PASSWORD` first.
-8. Type your family's name. The center takes it too. It can't be "Famic".
-9. Wait for the steps to finish. This takes a few minutes.
+8. The setup asks if you have a call relay. Press Enter to say no, or see "Calls on a Supabase center" below.
+9. Type your family's name. The center takes it too. It can't be "Famic".
+10. Wait for the steps to finish. This takes a few minutes.
+
+### Calls on a Supabase center
+
+A call connects the two phones directly when their networks allow it. On many mobile networks they don't, and the call never connects. A relay (a TURN server) passes the call's audio and video along when a direct path fails.
+
+A Supabase project can't run one, so the setup skips it unless you have one. Without a relay, calls work between phones on friendly networks and fail on others. Chat and everything else are unaffected. A VPS with its own address (Option 3) runs a relay for you, so this section is only for a Supabase center.
+
+To add one:
+
+1. Rent a small VPS with a public IP. It only relays calls, so the cheapest plan works. Open TCP and UDP 3478 and UDP 49160-49200 in its firewall.
+2. On it, install Docker and make a secret: `openssl rand -hex 24`. Keep it.
+3. Start coturn, with the server's public IP and the secret filled in:
+
+```
+docker run -d --restart unless-stopped --network host coturn/coturn:4.7 \
+  --log-file=stdout --no-cli --no-tls --no-dtls --fingerprint \
+  --use-auth-secret --static-auth-secret=<secret> --realm=<server ip> \
+  --listening-port=3478 --min-port=49160 --max-port=49200 \
+  --external-ip=<server ip> --no-multicast-peers \
+  --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255 \
+  --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255 \
+  --denied-peer-ip=169.254.0.0-169.254.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 \
+  --denied-peer-ip=192.168.0.0-192.168.255.255
+```
+
+4. Run the install line on your laptop. At "Calls work best with a relay (TURN). Do you have one?" answer yes, type the server's address (like `203.0.113.7` or `turn.example.com`), then paste the secret.
+
+The setup saves both in `.hosted-<ref>.env` and sets them on your project. Run the line again to change them: it offers the saved host, and Enter keeps the saved secret. Answer no to go back to direct-only calls.
 
 ## Option 2: a computer at home
 
