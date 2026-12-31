@@ -74,7 +74,13 @@ describe('invite lookup', () => {
     const joiner = await signUp('j');
     const invite = await call('POST', `/families/${familyId}/invites`, { token: owner.token });
     const code = invite.body.invite.code as string;
-    expect((await call('GET', `/invites/${code}`)).body.status).toBe('valid');
+    const preview = (await call('GET', `/invites/${code}`)).body;
+    expect(preview).toMatchObject({
+      status: 'valid',
+      family: { id: familyId, name: 'F', memberCount: 1 },
+      inviter: { fullName: owner.user.fullName, avatar: 0, avatarHash: null },
+      expiresAt: expect.any(String),
+    });
 
     await call('POST', `/invites/${code}`, { token: joiner.token });
     const used = await call('GET', `/invites/${code}`);

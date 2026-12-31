@@ -203,7 +203,9 @@ see it. Deleting the account clears both.
   hash in the notice. A rejected request ends no session.
 - The realtime `signed-out` message carries the same `reason` (`removed`, `left`, `family_deleted`)
   and the socket closes with code 4401 and the reason as its text. A plain sign-out has no reason.
-- `GET /invites/:code` returns `status: 'valid'` with the family; otherwise 404 with `code`
+- `GET /invites/:code` returns `{ status: 'valid', family: { id, name, memberCount }, inviter: {
+  fullName, avatar, avatarHash }, expiresAt }`, plus `emailLocked: true` for a locked invite and never
+  the address; otherwise 404 with `code`
   `invite-used` or `invite-expired` (also for a code that never existed). A used invite stays in
   `family_invites` with `used_at` until it expires.
 

@@ -1,15 +1,10 @@
 import { Elysia } from 'elysia';
 
 import { authMiddleware } from '../../middlewares/auth.middleware';
-import {
-  assertNoOtherFamily,
-  getFamily,
-  joinActive,
-  memberCount,
-  requestToJoin,
-} from '../../services/family.service';
+import { assertNoOtherFamily, joinActive, requestToJoin } from '../../services/family.service';
 import { assertFamilyHasRoom } from '../../services/family-capacity.service';
 import { announceMemberEvent } from '../../services/family-events.service';
+import { previewInvite } from '../../services/invite-preview.service';
 import { assertInviteEmail, consumeInvite, findLiveInvite } from '../../services/invite.service';
 import {
   previewOwnerInvite,
@@ -21,15 +16,7 @@ const preview = new Elysia().get('/', async ({ params }) => {
   const { code } = params as { code: string };
   const reserved = await previewOwnerInvite(code);
   if (reserved) return reserved;
-  const invite = await findLiveInvite(code);
-  const family = await getFamily(invite.familyId);
-  return {
-    family: { id: family.id, name: family.name, memberCount: await memberCount(family.id) },
-    status: 'valid',
-    expiresAt: invite.expiresAt,
-    // Only that it is locked: the address stays with the admin who picked it.
-    ...(invite.email ? { emailLocked: true } : {}),
-  };
+  return previewInvite(code);
 });
 
 const accept = new Elysia().use(authMiddleware).post('/', async ({ user, params }) => {
