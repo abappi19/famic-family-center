@@ -10,6 +10,8 @@ export const SECRETS: { name: string; keep: boolean; make: (centerUrl: string) =
   { name: 'FAMIC_CRON_SECRET', keep: true, make: newToken },
   { name: 'FAMIC_SETUP_TOKEN', keep: false, make: newToken },
   { name: 'FAMIC_PUBLIC_URL', keep: false, make: (centerUrl) => centerUrl },
+  // Production: no localhost origins in CORS.
+  { name: 'NODE_ENV', keep: false, make: () => 'production' },
 ];
 
 export const SETUP_TOKEN = 'FAMIC_SETUP_TOKEN';

@@ -141,8 +141,10 @@ describe('hosted deploy steps', () => {
       'FAMIC_PUBLIC_URL',
       'FAMIC_REALTIME_JWK',
       'FAMIC_SETUP_TOKEN',
+      'NODE_ENV',
     ]);
     expect(first.FAMIC_PUBLIC_URL).toBe(c.centerUrl);
+    expect(first.NODE_ENV).toBe('production');
     expect(posts).toContain(
       `PATCH https://api.supabase.com/v1/projects/${REF}/config/auth {"disable_signup":true}`,
     );
