@@ -8,7 +8,7 @@ Connected to: [@famic/center](../../../packages/center/notes/center.md) (the cod
 [console](../../web/notes/console.md).
 
 - [x] One Edge Function per API path (auth, devices, envelopes, families, invites, attachments,
-      gifs, link previews, sharing, me, users, admin, health, the descriptor), bundled by
+      gifs, link previews, calls, sharing, me, users, admin, health, the descriptor), bundled by
       `build.ts`
 - [x] A local stack on the Mac: `scripts/local.sh up` starts Supabase on Podman and serves the
       functions; `down` stops them and keeps the data ([local.md](../docs/local.md))

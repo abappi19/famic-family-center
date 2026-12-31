@@ -491,6 +491,7 @@
     "envelopes": { "verify_jwt": false, "entrypoint": "./functions/envelopes/bundle.js" },
     "families": { "verify_jwt": false, "entrypoint": "./functions/families/bundle.js" },
     "gifs": { "verify_jwt": false, "entrypoint": "./functions/gifs/bundle.js" },
+    "calls": { "verify_jwt": false, "entrypoint": "./functions/calls/bundle.js" },
     "health": { "verify_jwt": false, "entrypoint": "./functions/health/bundle.js" },
     "internal": { "verify_jwt": false, "entrypoint": "./functions/internal/bundle.js" },
     "invites": { "verify_jwt": false, "entrypoint": "./functions/invites/bundle.js" },
