@@ -70,6 +70,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] A realtime token and channel; realtime only nudges a device to fetch ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
 - [x] `GET /calls/ice-servers` gives a member the ICE servers for a call: Cloudflare's public STUN, plus a 12-hour TURN login when the center runs coturn ([center notes](../packages/center/notes/center.md))
 - [x] `ffc deploy --server` runs coturn beside Caddy for calls, and the TURN ports are open ([ffc](../packages/ffc-cli/README.md))
+- [x] `FAMIC_TURN_HOST` points a center at a TURN server that runs on another machine, such as one beside a Supabase project ([deploy guide](../apps/family-center/docs/deploy.md))
 - [x] Typing and "has this chat open" hints, passed to open sockets of family members and never stored ([center notes](../packages/center/notes/center.md))
 - [x] Push without Firebase: a device registers its push gateway and a sealed handle, and the center asks the gateway for a wake with no text; no Firebase key on the center ([center notes](../packages/center/notes/center.md#how-it-works))
 - [x] A wake push past 20 in 10 minutes from one sender goes out without the wake ([center notes](../packages/center/notes/center.md#rate-limits))

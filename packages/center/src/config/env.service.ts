@@ -64,6 +64,10 @@ export const env = {
   get turnSecret() {
     return read('FAMIC_TURN_SECRET');
   },
+  /** The host a TURN server runs on, when it isn't the center's own (default: the public URL's host). */
+  get turnHost() {
+    return read('FAMIC_TURN_HOST');
+  },
   /** What a scheduler sends to `POST /internal/retention` as its bearer token. */
   get cronSecret() {
     return read('FAMIC_CRON_SECRET');
