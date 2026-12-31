@@ -117,7 +117,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 ## Admin
 
-- [x] An admin API: meta, setup, claim, operator session, settings, health, usage, audit, families and gateway registration ([center notes](../packages/center/notes/center.md))
+- [x] An admin API: meta, setup, claim, operator session, settings, health, usage, audit, families ([center notes](../packages/center/notes/center.md))
 - [x] Settings: name, icon, accent, sign-up mode, who creates families, attachments, upload cap, push gateway, allowed browser origins, GIFs, link previews ([center notes](../packages/center/notes/center.md))
 - [x] Admin writes need the `X-Famic-Admin: 1` header, so only the panel's origins can make them ([center notes](../packages/center/notes/center.md))
 - [ ] Planned: admin by role on the member's session, then the operator token goes ([center notes](../packages/center/notes/center.md))

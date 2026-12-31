@@ -40,7 +40,7 @@ centers), the web console,
 - [x] Push without Firebase: each device registers its push gateway and a sealed handle, and the
       center asks that gateway to wake it, with no text; a dead handle is dropped
 - [x] Admin API: setup, claim, operator session, settings, health, usage, audit, meta, the owner
-      invite and gateway registration
+      invite
 - [x] Expenses and todos routes (kept; the phones now hold these and share them as encrypted
       list-ops)
 - [x] Rate limits counted in Postgres on every host, with lockouts for sign-in, invite and
