@@ -48,7 +48,17 @@ bun packages/ffc-cli/src/cli.ts                 # the questions
 bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
 ```
 
-A Docker image with Bun, the Supabase CLI, git, psql and the Docker CLI is coming soon.
+Or with the Docker image, which carries Bun, the Supabase CLI, git, psql and the Docker CLI:
+
+```
+docker run -it --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/famic-center:$HOME/famic-center" -e FFC_HOME="$HOME/famic-center" \
+  -e SUPABASE_ACCESS_TOKEN \
+  ghcr.io/abappi19/famic-family-center
+```
+
+The socket lets `ffc` start the stack on the host. The center's folder is mounted at the same path inside and out, because the host's Docker reads the compose files from it. A Supabase deploy needs a personal access token in `SUPABASE_ACCESS_TOKEN`, since `supabase login` can't save one in a container that is thrown away. The tunnel, Funnel and SSH choices need tools on the host, so use the install line for those.
 
 ## What's here
 
