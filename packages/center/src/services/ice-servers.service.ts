@@ -26,7 +26,7 @@ export function turnCredential(secret: string, userId: string, expiresAt: number
 export function iceServersFor(userId: string, now = Math.floor(Date.now() / 1000)): IceServers {
   const secret = env.turnSecret;
   if (!secret) return { iceServers: [{ urls: [PUBLIC_STUN] }], ttl: TURN_TTL_SECONDS };
-  const host = new URL(env.publicUrl).hostname;
+  const host = env.turnHost ?? new URL(env.publicUrl).hostname;
   // ponytail: no turns: on 5349 yet. Reusing Caddy's certificate means following its renewals; add
   // it when a network that blocks UDP and plain TCP 3478 shows up.
   return {

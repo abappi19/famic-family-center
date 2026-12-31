@@ -14,6 +14,7 @@ afterEach(() => {
   delete process.env.FAMIC_CENTER_KEY;
   delete process.env.FAMIC_TURN_SECRET;
   delete process.env.FAMIC_PUBLIC_URL;
+  delete process.env.FAMIC_TURN_HOST;
 });
 
 describe('GET /calls/ice-servers', () => {
@@ -58,5 +59,18 @@ describe('GET /calls/ice-servers', () => {
       createHmac('sha1', 'north-wind').update(turn.username).digest('base64'),
     );
     expect(await capabilities()).toContain('calls:turn');
+  });
+
+  it('uses FAMIC_TURN_HOST for a TURN server that runs elsewhere', async () => {
+    process.env.FAMIC_TURN_SECRET = 'north-wind';
+    process.env.FAMIC_PUBLIC_URL = 'https://fam.example.com/functions/v1';
+    process.env.FAMIC_TURN_HOST = '203.0.113.7';
+    const { token } = await signUp();
+    const { body } = await call('GET', '/calls/ice-servers', { token });
+    expect(body.iceServers[0]).toEqual({ urls: ['stun:203.0.113.7:3478'] });
+    expect(body.iceServers[1].urls).toEqual([
+      'turn:203.0.113.7:3478?transport=udp',
+      'turn:203.0.113.7:3478?transport=tcp',
+    ]);
   });
 });

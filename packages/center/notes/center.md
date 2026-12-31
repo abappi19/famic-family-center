@@ -26,7 +26,8 @@ centers), the web console,
 - [x] GIF search and link previews, both through the center
 - [x] Calls: `GET /calls/ice-servers` gives a signed-in member the ICE servers for a call. With
       `FAMIC_TURN_SECRET` set (a server with Caddy, where `ffc` runs coturn beside the stack) it
-      adds a TURN login for `turn:<host>:3478` over UDP and TCP, valid 12 hours, and the descriptor
+      adds a TURN login for `turn:<host>:3478` over UDP and TCP (`<host>` is `FAMIC_TURN_HOST`, or the
+      public URL's host), valid 12 hours, and the descriptor
       lists `calls:turn`. Without it, Cloudflare's public STUN server only. 10 a minute per device
 - [x] Sharing: policies, access, birthdates and link requests
 - [x] Push without Firebase: each device registers its push gateway and a sealed handle, and the
