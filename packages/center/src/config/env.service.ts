@@ -47,6 +47,13 @@ export const env = {
   get firebaseServiceAccount() {
     return read('FIREBASE_SERVICE_ACCOUNT');
   },
+  /** Comma-separated Google OAuth client IDs whose ID tokens sign in, replacing famic's own. */
+  get googleClientIds() {
+    return read('GOOGLE_CLIENT_IDS')
+      ?.split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+  },
   /** The center's Ed25519 private key: the 32-byte seed, base64url. */
   get centerKey() {
     return read('FAMIC_CENTER_KEY');
