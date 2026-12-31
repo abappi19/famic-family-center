@@ -20,7 +20,7 @@ const capped = createApp({
 // The slot is freed after the response goes out, a tick after `handle` resolves.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-const upload = (token: string, to: string, body: BodyInit) =>
+const upload = (token: string, to: string, body: Uint8Array | ReadableStream<Uint8Array>) =>
   capped.handle(
     new Request(`http://famic.test/attachments?to=${to}`, {
       method: 'POST',
