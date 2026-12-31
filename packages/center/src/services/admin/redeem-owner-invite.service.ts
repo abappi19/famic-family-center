@@ -1,8 +1,14 @@
 import { and, eq, gt } from 'drizzle-orm';
 
 import { db } from '../../db/client';
-import { families, ownerInvite } from '../../db/schema';
-import { assertNoOtherFamily, createFamily, memberCount, requestToJoin } from '../family.service';
+import { ownerInvite } from '../../db/schema';
+import {
+  assertNoOtherFamily,
+  centerFamily,
+  createFamily,
+  memberCount,
+  requestToJoin,
+} from '../family.service';
 import { normaliseCode } from '../invite.service';
 import { status } from '../../utils/http-error.util';
 
@@ -14,8 +20,6 @@ export async function findOwnerInvite(code: string) {
     .limit(1);
   return row ?? null;
 }
-
-const centerFamily = async () => (await db.select().from(families).limit(1))[0] ?? null;
 
 /** What the join page shows for the reserved code, or null when `code` isn't it. */
 export async function previewOwnerInvite(code: string) {

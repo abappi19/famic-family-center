@@ -1,16 +1,17 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, gt } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import {
   families,
   familyMembers,
+  ownerInvite,
   users,
   type Family,
   type FamilyRole,
   type MemberStatus,
 } from '../db/schema';
 import { ageBandOf, hasChildRole } from './birthdate.service';
-import { followFamilyName } from './center-settings.service';
+import { followFamilyName, loadSettings } from './center-settings.service';
 import { requireMember } from './family-access.service';
 import { forgetMember } from './relationship.service';
 import { status } from '../utils/http-error.util';
@@ -23,6 +24,34 @@ export async function assertNoOtherFamily(userId: string, familyId?: string) {
     .where(eq(familyMembers.userId, userId));
   if (row && row.familyId !== familyId)
     throw status(409, { error: 'You’re already in a family. Leave it first.' });
+}
+
+/** The center's own family: the first one made (from the owner invite). Center admin counts only here. */
+export async function centerFamily() {
+  const [family] = await db.select().from(families).orderBy(asc(families.createdAt)).limit(1);
+  return family ?? null;
+}
+
+/**
+ * `POST /families` under the owner's settings: `createFamily: operator` leaves families to the admin
+ * API, `families: single` stops a second one, and while the owner invite waits, it alone makes the
+ * first. The owner invite's own redemption calls `createFamily` directly and skips this.
+ */
+export async function assertMayCreateFamily() {
+  const settings = await loadSettings();
+  if (settings.createFamily === 'operator')
+    throw status(403, { error: 'Only the center’s owner can add a family here' });
+  if (await centerFamily()) {
+    if (settings.families === 'single')
+      throw status(403, { error: 'This center holds one family. Ask for an invite to join it.' });
+    return;
+  }
+  const [reserved] = await db
+    .select({ code: ownerInvite.code })
+    .from(ownerInvite)
+    .where(gt(ownerInvite.expiresAt, new Date()))
+    .limit(1);
+  if (reserved) throw status(403, { error: 'This center’s family is made from its owner invite' });
 }
 
 /** Not by a child account: the creator owns the family, and a child can't own one. */
