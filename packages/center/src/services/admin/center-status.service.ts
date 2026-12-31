@@ -50,7 +50,6 @@ export async function adminHealth(): Promise<AdminHealth> {
     migrated,
     realtime: drivers().keys.realtime() ? true : null,
     storage: files === noFiles ? null : files.ready ? await files.ready() : true,
-    pushGateway: null,
     registryMatches: null,
     clockSkewMs: null,
     cronLastRunAt: retention?.at ? new Date(retention.at).getTime() : null,

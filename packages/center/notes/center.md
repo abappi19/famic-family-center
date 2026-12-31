@@ -84,7 +84,8 @@ The gateway sends a data-only push, and the app pulls and shows the notification
 `GET /.well-known/famic-center` (and `/famic-center`, for a host whose function names can't start
 with a dot) returns one signed document. The signature is Ed25519 over its canonical JSON.
 
-- `capabilities` lists what the owner has on: `push:gateway`, `attachments`, `gifs` (a key is set)
+- `push:gateway` is still a valid capability in the type so an older center or app parses, but this center no longer sends it.
+- `capabilities` lists what the owner has on: `attachments`, `gifs` (a key is set)
   and `linkPreviews`, plus `calls:turn` when the center runs coturn. `directory` and
   `envelopes:ack` say the center has the combined calls below; an app uses them only then.
 - `signup` (`open` or `invite`), `families` (`single` or `multi`), `protocol` (`min` and `max`),
