@@ -1,8 +1,8 @@
 # Set up a family center
 
-This guide takes you from nothing to a working family center. You don't need to know Supabase or servers. You need a Linux or macOS computer with a terminal, and about 20 minutes.
+This guide starts with nothing: no Supabase account, maybe no server. You need a Linux or macOS computer with a terminal and about 20 minutes.
 
-A family center is the small server your family's Famic apps talk to. One setup command builds it. The same command updates it later.
+A family center is the small server your family's Famic apps talk to. One command sets it up, and the same command updates it later.
 
 ## Pick where it runs
 
@@ -16,17 +16,15 @@ A computer at home must stay on. While it sleeps or is off, nobody in the family
 
 If you're unsure, pick the Supabase project.
 
-## Before any option
+## The install line
 
-Open a terminal on a Linux or macOS computer. Windows is not supported directly.
-
-Then you will run this one line:
+Every option starts with this line, run in a terminal on Linux or macOS (Windows isn't supported):
 
 ```
 curl -fsSL https://famic.axonpack.dev/install.sh | bash
 ```
 
-It checks curl and tar, installs Bun if it's missing, downloads the latest release and checks it, and then asks where the center should run. Each step shows as one numbered line. If a step fails, it prints the reason and what to do. Run the same line again after you fix it. Steps that finished are skipped.
+It checks curl and tar, installs Bun if it's missing, downloads the latest release and checks it, then asks where the center should run. Each step shows as one numbered line. If a step fails, it prints the reason and the fix. Run the same line again after fixing it; finished steps are skipped.
 
 To see what it would change before it changes anything, run `curl -fsSL https://famic.axonpack.dev/install.sh | bash -s -- --dry-run`.
 
@@ -71,7 +69,7 @@ A machine with a public IP also gets "Its own address". That is the VPS option b
 
 Rent a server with 2 GB of memory running Ubuntu or Debian. Make sure you can log in with an SSH key (`ssh user@address` works without a password). On the provider's firewall, open ports 80 and 443, plus TCP and UDP 3478 and UDP 49160-49200 if you want calls.
 
-You can run the setup in two ways.
+There are two ways to run the setup.
 
 **From your own computer.** Run the install line there, pick "A VPS I can SSH into" and type `user@host`. It checks the login, shows the server's system and CPUs, and runs the same line on the server. The server's questions come up in your terminal.
 
