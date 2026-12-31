@@ -59,7 +59,7 @@ bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
 | `packages/shared`    | `@famic/shared`: the center contracts and the split, budget and summary math | MIT      |
 | `packages/tsconfig`  | `@famic/tsconfig`: the TypeScript bases                                      | MIT      |
 
-How the pieces fit, and the files the apps keep their own copy of: [ARCHITECTURE.md](ARCHITECTURE.md).
+Everything it does, as a checklist: [docs/features.md](docs/features.md). How the pieces fit, and the files the apps keep their own copy of: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 `bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything. CI runs the same on every pull request. `scripts/release.sh <version>` tags a release, and the release workflow runs the checks, builds the tarball with `scripts/pack.sh` and publishes the GitHub release with it.
 
