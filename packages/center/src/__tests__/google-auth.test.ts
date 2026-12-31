@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { deleteAccount } from '../services/account.service';
 import { BUDGETS } from '../services/rate-budget.const';
 import { DEFAULT_SETTINGS, updateSettings } from '../services/center-settings.service';
 import { call, registerDevice, signUp } from './api.fixture';
@@ -50,6 +51,15 @@ describe('POST /auth/google', () => {
     await google({ sub: 'sub-one', email: 'shared@example.com' });
     const other = await google({ sub: 'sub-two', email: 'shared@example.com' });
     expect(other.status).toBe(409);
+  });
+
+  it('forgets the Google account when the member is deleted', async () => {
+    const first = await google({ sub: 'sub-gone', email: 'gone@example.com' });
+    await deleteAccount(first.body.user.id);
+    // The tombstone keeps neither, so the same Google account starts over as someone new.
+    const again = await google({ sub: 'sub-gone', email: 'gone@example.com' });
+    expect(again.status).toBe(200);
+    expect(again.body.user.id).not.toBe(first.body.user.id);
   });
 
   it('can’t log in with a password as a Google member', async () => {
