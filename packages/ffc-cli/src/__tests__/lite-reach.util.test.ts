@@ -16,6 +16,9 @@ vi.mock('../run.util.ts', () => ({
   },
 }));
 
+let socketOpens: true | null = true;
+vi.mock('../local-realtime.util.ts', () => ({ wsOpens: async () => socketOpens }));
+
 const steps = (reach: string) => {
   const o = parseOptions(
     ['deploy', '--server', '--edition', 'lite', '--domain', 'f.example.com', '--name', 'R'].concat([
@@ -76,5 +79,18 @@ describe('lite reach', () => {
       .find((s) => s.title.startsWith('Make the center keys'))
       ?.run();
     expect(savedLite()).toEqual({ domain: 'f.example.com', reach: 'funnel' });
+  });
+
+  it('names the way in to check when the live socket does not answer', async () => {
+    const check = (reach: string) =>
+      steps(reach).find((s) => s.title.startsWith('Check the live socket'))!;
+    socketOpens = true;
+    await expect(Promise.resolve(check('tunnel').run())).resolves.toBeUndefined();
+    socketOpens = null;
+    await expect(Promise.resolve(check('tunnel').run())).rejects.toThrow(
+      'journalctl -u famic-cloudflared',
+    );
+    await expect(Promise.resolve(check('funnel').run())).rejects.toThrow('tailscale funnel status');
+    await expect(Promise.resolve(check('caddy').run())).rejects.toThrow('ports 80 and 443');
   });
 });

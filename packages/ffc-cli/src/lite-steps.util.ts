@@ -24,10 +24,12 @@ import {
   type LiteRelease,
 } from './lite-update.util.ts';
 import { publicIp } from './machine.util.ts';
+import { wsOpens } from './local-realtime.util.ts';
 import { waitForHealth } from './owner-invite.util.ts';
 import { exec } from './run.util.ts';
 import { SETUP_TOKEN, trustProxy, TURN_SECRET } from './secrets.const.ts';
 import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
+import { REACH_FIX } from './server-steps.util.ts';
 import { inviteStep, type Step } from './steps.util.ts';
 
 /** Caddy and coturn only where Caddy is the way in; a tunnel or Funnel needs neither. */
@@ -269,6 +271,16 @@ end $$;`);
         if (front.length) await root(['systemctl', 'restart', ...front]);
         await root(['systemctl', 'start', 'famic-center-backup.timer']);
         pruneLite(p);
+      },
+    },
+    {
+      title: 'Check the live socket answers at the public address',
+      note: `opens wss://${domain}/ws`,
+      run: async () => {
+        if ((await wsOpens(c.apiUrl)) !== true)
+          throw new Error(
+            `The live socket does not answer at ${c.apiUrl}. ${REACH_FIX[c.reach](domain, 'journalctl -u famic-cloudflared')}`,
+          );
       },
     },
     ...inviteStep(c, () => values[SETUP_TOKEN] as string, log),
