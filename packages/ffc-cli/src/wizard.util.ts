@@ -7,7 +7,7 @@ import { checkName, type Options, type Reach } from './args.util.ts';
 import { ffcHome } from './context.util.ts';
 import { deploy } from './deploy.util.ts';
 import { editionFor, type Edition } from './edition.util.ts';
-import { savedLiteDomain } from './lite-steps.util.ts';
+import { savedLite } from './lite-steps.util.ts';
 import { has } from './machine.util.ts';
 import { answer, check, fail, fromInstaller, tag, wizardRun } from './milestone.util.ts';
 import { output } from './run.util.ts';
@@ -53,8 +53,8 @@ function savedTargets(): Target[] {
     const reach = (/^FAMIC_REACH=(\w+)$/m.exec(stack)?.[1] ?? 'caddy') as Reach;
     if (url) found.push({ server: true, domain: url, reach, edition: 'full' });
   }
-  const lite = savedLiteDomain();
-  if (lite) found.push({ server: true, domain: lite, reach: 'caddy', edition: 'lite' });
+  const lite = savedLite();
+  if (lite) found.push({ server: true, ...lite, edition: 'lite' });
   return found;
 }
 

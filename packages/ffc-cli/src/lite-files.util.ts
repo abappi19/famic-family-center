@@ -11,6 +11,7 @@ export const litePaths = (home: string) => ({
   binary: `${home}/current/famic-center`,
   attachments: `${home}/data/attachments`,
   backups: `${home}/backups`,
+  cloudflared: `${home}/cloudflared.env`,
 });
 
 /** Caddy gets the certificate and passes HTTP and the `/ws` upgrade through. */
@@ -77,6 +78,28 @@ ExecStart=${litePaths(home).binary}
 Restart=always
 RestartSec=2
 MemoryHigh=300M
+
+[Install]
+WantedBy=multi-user.target
+`;
+
+/** cloudflared on this machine for a Cloudflare Tunnel; its token is in cloudflared.env (TUNNEL_TOKEN). */
+export const cloudflaredUnit = (
+  home: string,
+  user: string,
+  bin: string,
+) => `# Written by ffc on every run; edits are lost.
+[Unit]
+Description=Famic family center Cloudflare Tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=${user}
+EnvironmentFile=${litePaths(home).cloudflared}
+ExecStart=${bin} tunnel --no-autoupdate run --url http://127.0.0.1:${LITE_PORT}
+Restart=always
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target

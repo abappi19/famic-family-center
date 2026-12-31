@@ -2,12 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 
+import type { Reach } from './args.util.ts';
 import { liteHome, type Context } from './context.util.ts';
 import { newToken } from './keys.util.ts';
 import {
   backupUnits,
   caddyfile,
   centerUnit,
+  cloudflaredUnit,
   LITE_PORT,
   litePaths,
   postgresConf,
@@ -24,11 +26,13 @@ import {
 import { publicIp } from './machine.util.ts';
 import { waitForHealth } from './owner-invite.util.ts';
 import { exec } from './run.util.ts';
-import { SETUP_TOKEN, TURN_SECRET } from './secrets.const.ts';
+import { SETUP_TOKEN, trustProxy, TURN_SECRET } from './secrets.const.ts';
 import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
 import { inviteStep, type Step } from './steps.util.ts';
 
-const APT = ['postgresql', 'caddy', 'coturn'];
+/** Caddy and coturn only where Caddy is the way in; a tunnel or Funnel needs neither. */
+const aptFor = (reach: Reach) =>
+  reach === 'caddy' ? ['postgresql', 'caddy', 'coturn'] : ['postgresql'];
 
 /** This machine's first private IPv4 address: coturn lets the relay reach itself there. */
 const privateIp = () =>
@@ -54,6 +58,7 @@ export function liteSteps(c: Context, log = console.log): Step[] {
   // `id`, since Bun's userInfo() can answer "unknown" where there's no login session.
   const user = spawnSync('id', ['-un'], { encoding: 'utf8' }).stdout.trim();
   const domain = c.domain as string;
+  const APT = aptFor(c.reach);
   let values: Record<string, string> = {};
   let release: LiteRelease | null = null;
   let previous: string | null = null;
@@ -133,9 +138,11 @@ export function liteSteps(c: Context, log = console.log): Step[] {
           DATABASE_POOL: '3',
           PORT: String(LITE_PORT),
           ATTACHMENTS_DIR: p.attachments,
-          // Caddy is the only proxy and sets x-forwarded-for to the caller's address.
-          TRUST_PROXY: 'xff',
-          [TURN_SECRET]: have[TURN_SECRET] || newToken(),
+          // Caddy and Funnel set x-forwarded-for to the caller's address; Cloudflare sets its own header.
+          TRUST_PROXY: trustProxy(c.reach === 'tunnel' ? 'tunnel' : 'local'),
+          FAMIC_REACH: c.reach,
+          // coturn runs only beside Caddy: a tunnel or Funnel carries no UDP, so calls stay direct-only.
+          ...(c.reach === 'caddy' ? { [TURN_SECRET]: have[TURN_SECRET] || newToken() } : {}),
         };
         writeEnvFile(p.env, values);
       },
@@ -183,22 +190,42 @@ end $$;`);
       },
     },
     {
-      title: 'Write the Caddyfile, coturn config and systemd units',
+      title: {
+        caddy: 'Write the Caddyfile, coturn config and systemd units',
+        tunnel: 'Write the tunnel token and the cloudflared and center systemd units',
+        funnel: 'Write the systemd units',
+      }[c.reach],
       run: async () => {
-        await write('/etc/caddy/Caddyfile', caddyfile(domain));
-        const ip = await publicIp();
-        if (!ip) throw new Error("Cannot find this server's public IP address for coturn.");
-        await write(
-          '/etc/turnserver.conf',
-          turnserverConf({
-            domain: domain.split(':')[0] as string,
-            secret: values[TURN_SECRET] as string,
-            publicIp: ip,
-            privateIp: privateIp(),
-          }),
-          '640',
-        );
-        await root(['chown', 'root:turnserver', '/etc/turnserver.conf']);
+        if (c.reach === 'caddy') {
+          await write('/etc/caddy/Caddyfile', caddyfile(domain));
+          const ip = await publicIp();
+          if (!ip) throw new Error("Cannot find this server's public IP address for coturn.");
+          await write(
+            '/etc/turnserver.conf',
+            turnserverConf({
+              domain: domain.split(':')[0] as string,
+              secret: values[TURN_SECRET] as string,
+              publicIp: ip,
+              privateIp: privateIp(),
+            }),
+            '640',
+          );
+          await root(['chown', 'root:turnserver', '/etc/turnserver.conf']);
+        }
+        if (c.reach === 'tunnel') {
+          // The wizard hands the token over in the environment; a rerun keeps the saved one.
+          const token = c.env.FAMIC_TUNNEL_TOKEN || readEnvFile(p.cloudflared).TUNNEL_TOKEN;
+          if (!token)
+            throw new Error(
+              'No tunnel token. Run the install line again and pick Cloudflare Tunnel.',
+            );
+          writeEnvFile(p.cloudflared, { TUNNEL_TOKEN: token });
+          const bin = (await exec('sh', ['-c', 'command -v cloudflared'], c.env)).trim();
+          await write(
+            '/etc/systemd/system/famic-cloudflared.service',
+            cloudflaredUnit(liteHome(), user, bin),
+          );
+        }
         await write('/etc/systemd/system/famic-center.service', centerUnit(liteHome(), user));
         const backup = backupUnits(liteHome(), user);
         await write('/etc/systemd/system/famic-center-backup.service', backup.service);
@@ -216,7 +243,7 @@ end $$;`);
     },
     {
       title: 'Start the center, rolling back if it does not answer within 30 s',
-      note: `then Caddy and coturn; keeps the newest 3 releases in ${p.releases}`,
+      note: `then the way in (Caddy and coturn, cloudflared, or nothing for Funnel); keeps the newest 3 releases in ${p.releases}`,
       run: async () => {
         await switchLite(
           p,
@@ -224,17 +251,19 @@ end $$;`);
           () => root(['systemctl', 'restart', 'famic-center']),
           () => waitForHealth(`http://127.0.0.1:${LITE_PORT}`, 30, 1000),
         );
+        const front = { caddy: ['caddy', 'coturn'], tunnel: ['famic-cloudflared'], funnel: [] }[
+          c.reach
+        ];
         await root([
           'systemctl',
           'enable',
           '-q',
           'postgresql',
-          'caddy',
-          'coturn',
+          ...front,
           'famic-center',
           'famic-center-backup.timer',
         ]);
-        await root(['systemctl', 'restart', 'caddy', 'coturn']);
+        if (front.length) await root(['systemctl', 'restart', ...front]);
         await root(['systemctl', 'start', 'famic-center-backup.timer']);
         pruneLite(p);
       },
@@ -244,8 +273,10 @@ end $$;`);
 }
 
 /** A lite center set up here before: its address from center.env. */
-export function savedLiteDomain(): string | null {
+export function savedLite(): { domain: string; reach: Reach } | null {
   const file = litePaths(liteHome()).env;
   if (!existsSync(file)) return null;
-  return /^https:\/\/(.+)$/.exec(readEnvFile(file).FAMIC_PUBLIC_URL ?? '')?.[1] ?? null;
+  const have = readEnvFile(file);
+  const domain = /^https:\/\/(.+)$/.exec(have.FAMIC_PUBLIC_URL ?? '')?.[1];
+  return domain ? { domain, reach: (have.FAMIC_REACH ?? 'caddy') as Reach } : null;
 }

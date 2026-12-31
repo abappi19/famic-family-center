@@ -4,6 +4,7 @@ import {
   backupUnits,
   caddyfile,
   centerUnit,
+  cloudflaredUnit,
   postgresConf,
   turnserverConf,
 } from '../lite-files.util.ts';
@@ -71,5 +72,15 @@ describe('lite files', () => {
     );
     expect(service).toContain('-mtime +14 -delete');
     expect(timer).toContain('Persistent=true');
+  });
+
+  it('runs cloudflared as the user with its token file, pointing at the center on localhost', () => {
+    expect(lines(cloudflaredUnit('/h/lite', 'ubuntu', '/usr/bin/cloudflared'))).toEqual(
+      expect.arrayContaining([
+        'User=ubuntu',
+        'EnvironmentFile=/h/lite/cloudflared.env',
+        'ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run --url http://127.0.0.1:8787',
+      ]),
+    );
   });
 });
