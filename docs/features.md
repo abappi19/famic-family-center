@@ -27,6 +27,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] The Google client IDs it accepts, left out when Google sign-in is off ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] The Supabase region, which devices send as `x-region` so each function runs next to the database ([deploy guide](../apps/family-center/docs/deploy.md), [ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
 - [x] An app older than the center's minimum version gets a 426 ([center notes](../packages/center/notes/center.md#the-descriptor))
+- [x] The release version is reported as the center version ([center notes](../packages/center/notes/center.md#the-descriptor))
 
 ## Accounts
 
@@ -84,8 +85,8 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## Cleanup jobs
 
 - [x] `famic-purge` every minute: old unfinished sessions, expired invites and link requests, finished rate-limit rows, last-seen rows older than 30 days, and realtime device messages older than 5 minutes ([center notes](../packages/center/notes/center.md#cleanup-jobs))
-- [x] `famic-retention` daily at 03:30: envelopes nobody collected after 7 days, attachments after 30 days, applied sync ops after 30 days ([center notes](../packages/center/notes/center.md#cleanup-jobs))
-- [ ] Partly built: the owner's "retention days" and "maximum members" settings are saved but nothing reads them yet ([center notes](../packages/center/notes/center.md#cleanup-jobs))
+- [x] `famic-retention` daily at 03:30: envelopes nobody collected after the `retentionDays` setting (7 by default), attachments after 30 days, applied sync ops after 30 days ([center notes](../packages/center/notes/center.md#cleanup-jobs))
+- [x] The owner's "retention days" setting sets how long undelivered envelopes are kept; the "maximum members" setting makes a full family answer 403 `family-full` ([center notes](../packages/center/notes/center.md#cleanup-jobs))
 
 ## Admin
 
