@@ -64,6 +64,7 @@ describe('server files', () => {
     expect(turn).toContain('--static-auth-secret=$$FAMIC_TURN_SECRET');
     expect(turn).toContain('--realm=1.2.3.4.sslip.io');
     expect(turn).toContain('--min-port=49160');
+    expect(turn).toContain('--external-ip=$$(detect-external-ip)/$$(hostname -I');
     expect(turn).toContain('--denied-peer-ip=172.16.0.0-172.31.255.255');
     expect(turn).toContain('--denied-peer-ip=10.0.0.0-10.255.255.255');
     expect(composeOverride('localhost:18443')).not.toContain('coturn');

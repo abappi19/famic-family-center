@@ -120,7 +120,8 @@ const DENIED_PEERS = [
  * coturn for calls, on the host network so the relay range needs no port mapping. Logins are the
  * time-limited ones the center makes from FAMIC_TURN_SECRET (`use-auth-secret`). The image's
  * entrypoint expands `$FAMIC_TURN_SECRET` (from famic.env) and `$(detect-external-ip)`, the public
- * IP a cloud server's 1:1 NAT hides from its interfaces. Its own private address stays allowed as a
+ * IP a cloud server's 1:1 NAT hides from its interfaces; `--external-ip` gives it as public/private so
+ * relays are advertised on the public IP and coturn maps it back to the private one. Its own private address stays allowed as a
  * peer: when both phones need a relay, each one's peer is the other's relay on this same host.
  * ponytail: plain 3478 only, no TLS on 5349; that needs Caddy's certificate and its renewals.
  */
@@ -141,7 +142,7 @@ const turnService = (domain: string) => `  coturn:
       - --listening-port=3478
       - --min-port=${TURN_RELAY_PORTS[0]}
       - --max-port=${TURN_RELAY_PORTS[1]}
-      - --external-ip=$$(detect-external-ip)
+      - --external-ip=$$(detect-external-ip)/$$(hostname -I | awk '{print $$1}')
       - --no-multicast-peers
       - --allowed-peer-ip=$$(hostname -I | awk '{print $$1}')
 ${DENIED_PEERS.map((ip) => `      - --denied-peer-ip=${ip}`).join('\n')}
