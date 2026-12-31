@@ -44,14 +44,22 @@ export const settingsNow = (): CenterSettings => withEnv(cached?.settings ?? DEF
  * storage bucket holds them: uploads off, and a cap that settings can lower but not raise. The cap
  * counts the encrypted file, so it is one MB over the file limit, like the bucket's.
  */
-export const withEnv = (s: CenterSettings): CenterSettings => ({
-  ...s,
-  attachments: s.attachments && !env.uploadsOff,
-  maxUploadBytes: Math.min(
-    s.maxUploadBytes,
-    env.uploadCapMb ? (env.uploadCapMb + 1) * 1024 * 1024 : Infinity,
-  ),
-});
+// Same object back for the same settings and limits: the descriptor is signed once per settings object.
+let applied: { from: CenterSettings; key: string; to: CenterSettings } | null = null;
+export const withEnv = (s: CenterSettings): CenterSettings => {
+  const key = `${env.uploadsOff}${env.uploadCapMb}`;
+  if (applied?.from === s && applied.key === key) return applied.to;
+  const to = {
+    ...s,
+    attachments: s.attachments && !env.uploadsOff,
+    maxUploadBytes: Math.min(
+      s.maxUploadBytes,
+      env.uploadCapMb ? (env.uploadCapMb + 1) * 1024 * 1024 : Infinity,
+    ),
+  };
+  applied = { from: s, key, to };
+  return to;
+};
 
 /** The Postgres error code, also when Drizzle wraps the driver's error. */
 const codeOf = (error: unknown) => {
