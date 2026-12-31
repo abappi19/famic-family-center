@@ -29,18 +29,19 @@ The questions ask for the project, the database password and the family's name (
 ## What each step does
 
 1. Checks the Supabase CLI is installed.
-2. Bundles the functions with `build.ts`: `api`, which serves every path, and one older function per API path, kept for apps that saved the `/functions/v1` address.
+2. Bundles the functions with `build.ts`: `api`, which serves every path, and the two a join link reaches before the app knows the `api` address: `famic-center` (the descriptor) and `invites` (the invite preview).
 3. Copies the config, the functions and both sets of migrations to a temp folder, which the Supabase CLI runs in.
 4. Links the project (`supabase link`).
 5. Pushes the migrations (`supabase db push --include-all --remote`): the app's SQL first, then the family center's own (extensions, realtime policies, the cron jobs, the Data API lockdown).
 6. Makes the function secrets and sets them (`supabase secrets set`). It keeps any key it made before, read from the state file `apps/family-center/.hosted-<ref>.env` (from the repo) or `~/famic-center/.hosted-<ref>.env` (the installed `ffc`). The setup token is new on every run. Values are never printed.
 7. Checks the project's auth signing keys hold the center's realtime key, and imports it if they don't (Management API). Realtime only trusts tokens signed by a key it knows.
 8. Deploys every function with `--no-verify-jwt`.
-9. Stores the center URL and the cron secret in Vault, where the daily `famic-retention` job reads them to call `/internal/retention`.
+9. Stores the center URL (`<url>/api`) and the cron secret in Vault, where the daily `famic-retention` job reads them to call `/internal/retention`.
+   9a. Deletes the one-path functions that older releases deployed (`admin`, `attachments`, `auth`, `calls`, `devices`, `envelopes`, `families`, `gifs`, `health`, `internal`, `link-preview`, `link-requests`, `me`, `sharing`, `users`, `v1`), skipping any the project doesn't have. This comes after step 9, so the cron job never points at a deleted function. A self-hosted server drops their folders from `volumes/functions` the same way.
 10. Turns on row level security for every table in `public`.
 11. Creates or removes the attachments bucket.
 12. Lists the `famic-%` cron jobs, as a check.
-13. Waits for `/health`, then reserves the owner invite with the setup token (`POST /admin/api/v1/families`) and prints its link and QR code. Once the center has a family, this prints a note instead.
+13. Waits for `<url>/api/health`, then reserves the owner invite with the setup token (`POST <url>/api/admin/api/v1/families`) and prints its link and QR code. Once the center has a family, this prints a note instead.
 
 ## Running it again
 

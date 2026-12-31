@@ -17,11 +17,11 @@ The script starts the Podman machine if needed, sets `DOCKER_HOST` for the Podma
 | API        | http://127.0.0.1:54321                                  |
 | Studio     | http://127.0.0.1:54323                                  |
 | Database   | postgresql://postgres:postgres@127.0.0.1:54322/postgres |
-| Center API | http://127.0.0.1:54321/functions/v1                     |
-| Health     | http://127.0.0.1:54321/functions/v1/health              |
+| Center API | http://127.0.0.1:54321/functions/v1/api                 |
+| Health     | http://127.0.0.1:54321/functions/v1/api/health          |
 | Descriptor | http://127.0.0.1:54321/functions/v1/famic-center        |
 
-The app's paths sit under the center API unchanged, for example `/functions/v1/auth/login`. How the functions are laid out and how to add one is in [supabase/functions/README.md](../supabase/functions/README.md). Keys for the API are printed by `supabase status` (run it from `apps/family-center`).
+The app's paths sit under the center API unchanged, for example `/functions/v1/api/auth/login`. How the functions are laid out and how to add one is in [supabase/functions/README.md](../supabase/functions/README.md). Keys for the API are printed by `supabase status` (run it from `apps/family-center`).
 
 ## Stop
 

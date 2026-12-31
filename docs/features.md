@@ -109,7 +109,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 ## Speed on Supabase
 
-- [x] One `api` function serves every path, so an app warms one function instead of four or five; the 18 one-path functions stay for apps that saved the old address ([Supabase host notes](../apps/family-center/notes/README.md))
+- [x] One `api` function serves every path, so an app warms one function instead of four or five; only `famic-center` (the descriptor) and `invites` (the invite preview) stay as their own functions, and an update deletes the 16 older ones ([Supabase host notes](../apps/family-center/notes/README.md))
 - [x] At most two database connections per function instance, closed after 20 idle seconds, and `ffc` points the functions at the project's transaction pooler ([deploy guide](../apps/family-center/docs/deploy.md#secrets))
 - [x] A read reuses the session it checked for 30 seconds; a write always checks it again ([center notes](../packages/center/notes/center.md#speed-on-supabase))
 - [x] A send's realtime messages go out in one statement, and the waiting cap is counted at most once a minute per device ([center notes](../packages/center/notes/center.md#speed-on-supabase))
