@@ -3,6 +3,7 @@ import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, vi } from 'vitest';
 
 // The app registers the default drivers (memory kv, env keys).
+// oxlint-disable-next-line import/no-unassigned-import
 import './app.fixture';
 import { centerKeyFrom } from '../drivers/keys/env-keys.driver';
 import { GOOGLE_JWKS_URL } from '../services/google-token.service';

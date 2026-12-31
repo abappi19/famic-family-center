@@ -200,10 +200,10 @@ describe('invites locked to an email', () => {
   });
 });
 
-describe('PUT /me/google', () => {
-  const link = (token: string, claims: Record<string, unknown>) =>
-    call('PUT', '/me/google', { token, body: { idToken: googleToken(claims) } });
+const link = (token: string, claims: Record<string, unknown>) =>
+  call('PUT', '/me/google', { token, body: { idToken: googleToken(claims) } });
 
+describe('PUT /me/google', () => {
   it('links Google to a password account, which then signs in with Google', async () => {
     const pw = await signUp('linker');
     const linked = await link(pw.token, { sub: 'sub-linker', email: 'Linker@Example.com' });
