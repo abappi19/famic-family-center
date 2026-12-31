@@ -1,6 +1,6 @@
 {
   "name": "ffc-cli",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Sets up a Famic family center on your Supabase project or your own server.",
