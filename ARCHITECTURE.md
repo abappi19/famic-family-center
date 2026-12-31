@@ -16,6 +16,7 @@ The center can't read messages. Encryption (X3DH, the double ratchet, backups) r
 | `packages/ffc-cli`   | `ffc`, the setup and update command                                                                                                      |
 | `packages/tsconfig`  | `@famic/tsconfig`: the TypeScript bases                                                                                                  |
 | `apps/family-center` | The Supabase host: one Edge Function per API path, the SQL migrations, `supabase/config.jsonc`, the local and smoke scripts              |
+| `apps/center-lite`   | The lite host: the whole core in one Bun process on Postgres, compiled per Linux architecture, for servers under 1.5 GB of memory        |
 
 The same routes serve every host. What changes per host is a driver: where files go, how a nudge is published, how push leaves.
 
@@ -34,7 +35,19 @@ The same routes serve every host. What changes per host is a driver: where files
 - **This machine.** Supabase's self-hosting stack in Docker, reached through Caddy with a Let's Encrypt certificate (public IP), a Cloudflare Tunnel or Tailscale Funnel.
 - **A VPS over SSH.** It runs the same install line on the server.
 
+On a Linux server with less than 1.5 GB of memory, "this machine" is the lite center instead: `apps/center-lite` compiled into one program, with Postgres, Caddy and coturn from apt, run by systemd. `install.sh` makes that choice before it downloads, from `/proc/meminfo`, so the SSH path decides by the server's own memory. Its realtime is the core's `/ws` socket (`endpoints.realtime.kind: "ws"`), so it needs no realtime key. Details: [server.md](apps/family-center/docs/server.md#the-lite-center).
+
 Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks, builds `famic-family-center-<version>.tar.gz` and its `.sha256` with `scripts/pack.sh`, and publishes the GitHub release with them. `pack.sh` stamps the version into the function bundles (`FAMIC_VERSION`, read by `build.ts`), so the descriptor and the admin API report the release's version; from a checkout they report the `@famic/center` package version. The install line is the only way to get the center; there is no package or image.
+
+The lite center has its own release. `scripts/release.sh <version> --lite` bumps `apps/center-lite`, tags `lite-v<version>` and pushes. `release-lite.yml` runs the same checks, builds with `apps/center-lite/build.ts` and publishes, without taking over `/releases/latest`:
+
+| Asset                                             | What it is                                   |
+| ------------------------------------------------- | -------------------------------------------- |
+| `famic-center-lite-<version>-linux-<arch>`        | The program, Bun inside, migrations embedded |
+| `famic-center-lite-<version>-linux-<arch>.tar.gz` | The program and `ffc.js`, for `install.sh`   |
+| `.sha256` beside each                             | Its checksum                                 |
+
+It then uploads `lite.json` (the version, the tag and each program's name and sha256) to the fixed release `lite-latest`, which `install.sh` and `ffc` read with a plain download.
 
 The tarball holds what `bun ffc.js` needs to deploy every target, with no checkout and no `bun install`:
 

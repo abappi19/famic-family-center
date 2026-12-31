@@ -1,0 +1,61 @@
+name: Release lite
+
+on:
+  push:
+    tags: ['lite-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  # A rerun of a tag that is already released has nothing to do.
+  check:
+    if: github.repository == 'abappi19/famic-family-center'
+    runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.view.outputs.released }}
+    steps:
+      - id: view
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo released=true >> "$GITHUB_OUTPUT"
+          else
+            echo released=false >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check
+    if: github.repository == 'abappi19/famic-family-center' && needs.check.outputs.released == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the notes list the commits since the previous lite tag
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run test
+      - run: FAMIC_VERSION="${GITHUB_REF_NAME#lite-v}" bun apps/center-lite/build.ts
+      - name: GitHub release with the binaries, and lite.json on lite-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          previous=$(git tag -l 'lite-v*' --sort=-v:refname | grep -vx "$tag" | head -1 || true)
+          notes=$(git log --format='- %s' ${previous:+"$previous.."}HEAD -- apps/center-lite packages/center packages/shared packages/crypto)
+          # --latest=false: /releases/latest stays on the full release, which install.sh reads.
+          gh release create "$tag" apps/center-lite/dist/famic-center-lite-* --latest=false \
+            --title "$tag" --notes "The lite family center, for servers with under 1.5 GB of memory. \`ffc\` installs it on its own; see apps/family-center/docs/server.md.
+
+          $notes"
+          # The fixed pointer ffc reads: releases/download/lite-latest/lite.json.
+          gh release view lite-latest >/dev/null 2>&1 ||
+            gh release create lite-latest --latest=false --title "Lite: latest" \
+              --notes "Holds lite.json, which points at the newest lite release."
+          gh release upload lite-latest apps/center-lite/dist/lite.json --clobber

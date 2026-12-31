@@ -1,0 +1,22 @@
+{
+  "name": "@famic/center-lite",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "start": "bun --smol src/index.ts",
+    "build": "bun build.ts",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@famic/center": "workspace:*",
+    "drizzle-orm": "^0.45.2"
+  },
+  "devDependencies": {
+    "@famic/tsconfig": "workspace:*",
+    "@types/bun": "^1.1.14",
+    "typescript": "~6.0.3"
+  }
+}

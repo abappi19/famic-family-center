@@ -48,6 +48,8 @@ import { HttpError } from './utils/http-error.util';
 import { isAllowedOrigin, loadSettings } from './services/center-settings.service';
 import { CORS_HEADERS, CORS_METHODS, MAX_JSON_BODY, SECURITY_HEADERS } from './consts/http.const';
 
+const UPLOAD_PATHS = new Set(['/attachments', '/attachments/', '/me/avatar']);
+
 /**
  * The Famic center API from a runtime's drivers, without `listen`, so each entry serves it its own
  * way and tests drive it through `app.handle(request)`.
@@ -57,6 +59,7 @@ import { CORS_HEADERS, CORS_METHODS, MAX_JSON_BODY, SECURITY_HEADERS } from './c
  * does not apply. CORS is still locked to the web client's origin as defence in depth.
  */
 export function createApp(runtime: CenterRuntime) {
+  const uploads = new Set<Request>();
   setDrivers(runtime.drivers);
   setCenterSetup(runtime.setup ?? {});
   const app = new Elysia()
@@ -157,6 +160,17 @@ export function createApp(runtime: CenterRuntime) {
         set.status = 426;
         return { error: 'This center needs a different version of Famic', protocol: PROTOCOL };
       }
+
+      // An upload is held in memory until it's stored, so a small server caps how many run at once.
+      const cap = runtime.maxUploadsInFlight;
+      if (cap && request.method === 'POST' && UPLOAD_PATHS.has(path)) {
+        if (uploads.size >= cap) {
+          set.status = 503;
+          (set.headers ??= {})['retry-after'] = '5';
+          return { error: 'The center is busy, try again in a moment' };
+        }
+        uploads.add(request);
+      }
     })
     // After auth (a route's own `derive`), so a budget can count the user and device. The per-route
     // numbers live in `rate-budget.const.ts`.
@@ -180,6 +194,7 @@ export function createApp(runtime: CenterRuntime) {
       return notModified ?? undefined;
     })
     .onAfterResponse(({ request, set, path }) => {
+      uploads.delete(request);
       void announceFamilyChange(request.method, path, Number(set.status ?? 200)).catch(() => {});
     })
     .use(healthRoute)

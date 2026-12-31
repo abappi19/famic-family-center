@@ -17,6 +17,11 @@ export const env = {
   get databaseUrl() {
     return read('DATABASE_URL') ?? read('SUPABASE_DB_URL');
   },
+  /** postgres.js pool size; unset keeps its default (10). The lite center sets 3. */
+  get databasePool() {
+    const pool = Number(read('DATABASE_POOL'));
+    return pool > 0 ? pool : undefined;
+  },
   get databaseSsl() {
     return read('DATABASE_SSL') === 'true';
   },

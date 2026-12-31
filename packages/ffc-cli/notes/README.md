@@ -28,8 +28,18 @@ note (the owner scans that link).
       list of numbered milestones
 - [x] Releases: `scripts/release.sh <version>` bumps and pushes the tag, and the release workflow
       runs the checks, builds the tarball (`scripts/pack.sh`) and creates the GitHub release with
-      it; `--local` does it from this machine instead. CI runs the checks on
+      it; `--local` does it from this machine instead. `--lite` tags `lite-v<version>`, and the
+      lite workflow builds the binaries and points `lite-latest` at them. CI runs the checks on
       every pull request and push to main
+- [x] Lite center on small servers: the edition is picked from memory, CPUs, free disk and
+      architecture (lite below 1.5 GiB on Linux x64 or arm64, full refused below 1 GiB),
+      `--edition lite|full`, the edition a server runs is kept on updates
+- [x] Lite install without Docker: Postgres, Caddy and coturn from apt, a swap file, snapd and the
+      SSM agent off when asked, `center.env`, the systemd units and a nightly `pg_dump` kept 14 days
+- [x] Lite updates: `lite.json` from the `lite-latest` release, sha256 checked, `releases/<ver>` and
+      `current`, a dump before a new version, rollback when `/health` doesn't answer in 30 s, the
+      newest 3 releases kept
+- [ ] Planned: moving a center between lite and full (`ffc export` / `ffc import`)
 - [ ] Planned: the hosted run end to end, with the owner invite made by the setup token
       (famic-experience plan, P1)
 

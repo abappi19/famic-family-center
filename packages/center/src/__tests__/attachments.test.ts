@@ -104,6 +104,17 @@ describe('attachments', () => {
     expect((await download(bob.token, id)).status).toBe(200);
   });
 
+  it('reads the whole file when the files driver has no open (a store without a disk)', async () => {
+    const { ana, bob, bobDevice } = await setup();
+    const { id } = (await upload(ana.token, [bobDevice.id], blob())).body.attachment;
+    setDrivers({ files: { ...localFiles, open: undefined } });
+    try {
+      expect((await download(bob.token, id)).bytes).toEqual(blob());
+    } finally {
+      setDrivers({ files: localFiles });
+    }
+  });
+
   it('redirects to a signed link when the files driver hands one out', async () => {
     const { ana, bob, bobDevice } = await setup();
     const { id } = (await upload(ana.token, [bobDevice.id], blob())).body.attachment;

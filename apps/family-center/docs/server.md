@@ -8,9 +8,11 @@
 
 A machine behind a router has no public IP, so it gets a tunnel or Funnel. The family can't send messages or sync while it sleeps or is off.
 
+On a Linux server with less than 1.5 GB of memory, `ffc` installs the lite center instead: one process, with Postgres, Caddy and coturn from the system's packages and no Docker. See [The lite center](#the-lite-center) below.
+
 ## Before you start
 
-- Linux or macOS with at least 1 GB of memory, 2 GB to be safe. A 512 MB server doesn't work (see [capacity.md](capacity.md)). For Caddy, a public IP with ports 80 and 443 open, and for calls TCP and UDP 3478 and UDP 49160-49200. Run the installer as root or as a user with sudo; the wizard adds that user to the `docker` group.
+- Linux or macOS with at least 1.5 GB of memory for the full stack, 2 GB to be safe. Below 1.5 GB on Linux you get the lite center, which runs in 512 MB (see [capacity.md](capacity.md)). For Caddy, a public IP with ports 80 and 443 open, and for calls TCP and UDP 3478 and UDP 49160-49200. Run the installer as root or as a user with sudo; the wizard adds that user to the `docker` group.
 - `unzip`, which Bun's installer needs (`sudo apt-get install -y unzip` on a fresh Ubuntu).
 - Docker with Compose. If it's missing, the installer offers to run Docker's script (`curl -fsSL https://get.docker.com | sudo sh`).
 - git, which fetches Supabase's self-hosting files.
@@ -64,3 +66,35 @@ Devices join realtime with tokens the center signs with its ES256 key. Supabase'
 ## After setup
 
 The stack keeps running after the installer exits, and Docker restarts it after a reboot. Supabase Studio's login is in `.env` (`DASHBOARD_USERNAME`, `DASHBOARD_PASSWORD`). Studio isn't started on a machine with less than 2 GB of memory.
+
+## The lite center
+
+A server with less than 1.5 GB of memory (a $5 VPS has 512 MB) gets the lite center. It's the same center code and the same database schema, run as one compiled program, so it needs no Docker and no Supabase. Phones see a center whose realtime is a plain WebSocket at `wss://<domain>/ws`; the app picks that up from the descriptor.
+
+`install.sh` decides before it downloads anything: under 1.5 GB of memory on Linux (x64 or arm64) it fetches the newest lite release (`famic-center-lite-<version>-linux-<arch>.tar.gz`, with `ffc.js` and the program, checked against its `.sha256`) into `~/famic-center/lite/releases/<version>`. `FFC_LITE=1` or `FFC_LITE=0` before `bash` overrides that, and a server that already runs one edition keeps it. `ffc deploy --server --edition lite|full` does the same for scripts. The full stack is refused below 1 GB.
+
+Lite needs Ubuntu or Debian with systemd and sudo, a public IP (Caddy gets the certificate, so there's no tunnel or Funnel), about 1 GB of free disk, and the same firewall ports: TCP 80 and 443, TCP and UDP 3478, UDP 49160-49200.
+
+What `ffc` does on a lite server:
+
+1. Installs `postgresql`, `caddy` and `coturn` with apt.
+2. Adds a 512 MB swap file with `vm.swappiness=10` when the server has no swap, and asks whether to turn off snapd and the SSM agent, which free about 40 MB on a cloud image. Without a terminal, `--yes` turns them off.
+3. Makes the center's keys and a database password once and keeps them in `~/famic-center/lite/center.env`, readable only by you.
+4. Sets Postgres small (`shared_buffers=16MB`, 10 connections, localhost only) in `/etc/postgresql/<version>/main/conf.d/famic.conf`, and makes the `famic` role and database.
+5. Reads `lite.json` from the `lite-latest` release, downloads the program for this architecture and checks its sha256.
+6. Writes `/etc/caddy/Caddyfile` (your domain, passed to `127.0.0.1:8787`), `/etc/turnserver.conf` (the TURN secret, the public and private address it found), and the systemd units `famic-center.service` and `famic-center-backup.timer`.
+7. Points `~/famic-center/lite/current` at the release, restarts the center and waits up to 30 seconds for `/health`. The center runs the database migrations itself when it starts.
+8. Reserves the owner invite, as every target does.
+
+Updating is running the install line again. When the version changes, `ffc` first dumps the database, then moves `current` to the new release and restarts. If the new release doesn't answer within 30 seconds, `current` goes back to the release that ran before, the center restarts on it, and `ffc` stops with the reason. It keeps the newest three releases. Migrations only ever add, so an older release still runs on the newer schema.
+
+Files on a lite server:
+
+| Path                             | What it is                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `~/famic-center/lite/center.env` | The keys, the database address and the TURN secret                         |
+| `~/famic-center/lite/releases/`  | The downloaded releases; `current` points at the running one               |
+| `~/famic-center/lite/data/`      | Attachments, until each recipient has them                                 |
+| `~/famic-center/lite/backups/`   | `pg_dump` files: nightly at about 03:30 and before an update, kept 14 days |
+
+Logs are in `journalctl -u famic-center`. The center restarts on its own if it stops, and systemd soft-caps it at 300 MB (`MemoryHigh`).

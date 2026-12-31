@@ -5,7 +5,8 @@ messaging, family,
 sharing, linked-devices,
 centers), the web console,
 [family-center](../../../apps/family-center/notes/README.md) (the Supabase host) and
-[ffc-cli](../../ffc-cli/notes/README.md) (the deploy).
+[ffc-cli](../../ffc-cli/notes/README.md) (the deploy) and
+[center-lite](../../../apps/center-lite/notes/README.md) (the one-process host).
 
 - [x] A signed descriptor at `/.well-known/famic-center` with the API and realtime addresses
 - [x] Accounts: sign up, sign in, sign out, password change, phone number, avatar, export, a
@@ -20,9 +21,14 @@ centers), the web console,
       default, 1 to 500) refuses another through an invite, an approval or a locked invite, with
       403 `family-full`; waiting members don't count
 - [x] Live updates: a realtime token and channel, presence and last seen
+- [x] The `/ws` socket answers `{ type: "ping" }` with `{ type: "pong" }` once it has signed in, for
+      the app's liveness check
 - [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
       to an email), the owner handover, relationships, family devices, and a sync feed
-- [x] Attachments: encrypted uploads and downloads, within the center's upload cap
+- [x] Attachments: encrypted uploads and downloads, within the center's upload cap. A files driver
+      with `open` (local files) streams a download from disk instead of reading it whole
+- [x] `maxUploadsInFlight` (a runtime option, 2 on lite): past it an upload gets 503 with
+      `retry-after: 5`, so a small server never holds more than that many in memory
 - [x] GIF search and link previews, both through the center
 - [x] Calls: `GET /calls/ice-servers` gives a signed-in member the ICE servers for a call. With
       `FAMIC_TURN_SECRET` set (a server with Caddy, where `ffc` runs coturn beside the stack) it
@@ -38,6 +44,7 @@ centers), the web console,
       list-ops)
 - [x] Rate limits counted in Postgres on every host, with lockouts for sign-in, invite and
       operator password guessing
+- [x] `DATABASE_POOL` sets the Postgres pool size (lite uses 3); unset keeps postgres.js's 10
 - [x] Drivers per host: files (local, storage, none), key-value (memory, Postgres), publish (Bun,
       realtime, none), push (wake through the device's gateway), image (Bun, passthrough)
 - [ ] Planned: admin by role on the member's session, owner-only admin grants, and no slug route
@@ -94,6 +101,10 @@ Two `pg_cron` jobs run on the Supabase host (`famic.purge` and `famic.ping_reten
   pass deletes envelopes nobody collected after 7 days, attachments after 30 days and applied sync
   ops after 30 days, and logs the run for the admin health page. Without the secret the route
   answers 404.
+
+The lite center has no `pg_cron`. It runs the retention pass at start and then daily, and
+`runPurge` (`services/purge.service.ts`, the same deletes as `famic.purge()` minus the rate-limit
+and realtime rows, which it doesn't have) hourly, from timers in its process.
 
 The owner's `retentionDays` and `maxMembers` settings can be saved but nothing reads them yet: the
 windows above are fixed.

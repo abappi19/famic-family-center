@@ -12,10 +12,10 @@ const senderOf = new WeakMap<object, { userId: string; deviceId: string }>();
 /**
  * A live "something arrived" channel, and the relay for typing hints (`{ type: "typing",
  * conversationId, userIds }`) and "has this chat open" hints (`{ type: "viewing", ..., on }`).
- * `{ type: "presence", state }` says whether this app is in front and shares, and `{ type:
- * "last-seen", userIds }` is answered on the same socket. The token comes in the first message,
- * never the URL, because the tunnel and proxies log URLs. A socket that does not authenticate in
- * time is closed.
+ * `{ type: "presence", state }` says whether this app is in front and shares. `{ type: "last-seen",
+ * userIds }` is answered on the same socket, and `{ type: "ping" }` with `{ type: "pong" }`. The
+ * token comes in the first message, never the URL, because the tunnel and proxies log URLs. A socket
+ * that does not authenticate in time is closed.
  */
 export const wsRoute = new Elysia().ws('/ws', {
   body: t.Object({
@@ -34,6 +34,11 @@ export const wsRoute = new Elysia().ws('/ws', {
   },
   async message(ws, message) {
     const sender = senderOf.get(ws.raw);
+    // The app's liveness check: it drops a socket that stops answering. Only once signed in.
+    if (message.type === 'ping' && sender) {
+      ws.send({ type: 'pong' });
+      return;
+    }
     if (message.type === 'typing' && sender && message.conversationId) {
       await relayTyping(sender, message.conversationId, message.userIds ?? []);
       return;
