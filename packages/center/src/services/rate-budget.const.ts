@@ -49,6 +49,7 @@ export const BUDGETS = {
   'google-fail-ip': { key: 'ip', limit: 20, windowMs: 15 * MINUTE, lock: true },
   password: { key: 'user', limit: 5, windowMs: MINUTE },
   phone: { key: 'user', limit: 5, windowMs: MINUTE },
+  'google-link': { key: 'user', limit: 5, windowMs: MINUTE },
   'backup-key': { key: 'user', limit: 10, windowMs: MINUTE },
   'delete-me': { key: 'user', limit: 5, windowMs: MINUTE },
   // invites: a code nobody holds is a guess, so misses lock out per address and center-wide
@@ -108,6 +109,7 @@ export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
   'POST /auth/google': ['google-ip', 'google-fail-ip'],
   'PUT /me/password': ['password'],
   'PUT /me/phone': ['phone'],
+  'PUT /me/google': ['google-link'],
   'GET /me/backup-key': ['backup-key'],
   'PUT /me/backup-key': ['backup-key'],
   'DELETE /me': ['delete-me'],

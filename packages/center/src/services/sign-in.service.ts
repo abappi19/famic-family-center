@@ -103,6 +103,33 @@ export async function signInWithGoogle(input: GoogleSignInInput) {
   return { token: await createSession(user.id), user: toPublicUser(user) };
 }
 
+const GOOGLE_TAKEN = { error: 'That Google account is already on another account here' };
+
+/**
+ * `PUT /me/google`: links a Google account to the signed-in member, so an existing password account
+ * can sign in with Google. A 409 never says which account holds it. No unlink: Google is about to
+ * be the only way in.
+ */
+export async function linkGoogle(userId: string, idToken: string) {
+  const google = await verifyGoogleToken(idToken);
+  const [me] = await db
+    .select({ googleSub: users.googleSub })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (me?.googleSub && me.googleSub !== google.sub)
+    throw status(409, { error: 'This account is already linked to another Google account' });
+  const [updated] = await db
+    .update(users)
+    .set({ googleSub: google.sub, email: google.email, emailVerifiedAt: new Date() })
+    .where(eq(users.id, userId))
+    .returning()
+    // The sub or the email on another account: the unique indexes refuse it.
+    .catch(() => {
+      throw status(409, GOOGLE_TAKEN);
+    });
+  return { user: toPublicUser(updated!) };
+}
+
 export async function logIn(username: string, password: string) {
   const [user] = await db
     .select()

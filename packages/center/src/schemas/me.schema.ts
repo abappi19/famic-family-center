@@ -21,6 +21,8 @@ export const changePasswordBody = t.Object({
 
 export const phoneBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
 
+export const googleLinkBody = t.Object({ idToken: t.String({ maxLength: 4096 }) });
+
 export const acceptPolicyBody = t.Object({
   version: t.String({ minLength: 1, maxLength: 16 }),
   forUserId: t.Optional(uuid()),
