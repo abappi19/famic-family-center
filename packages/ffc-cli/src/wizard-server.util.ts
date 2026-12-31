@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { log, select } from '@clack/prompts';
 
 import type { Reach } from './args.util.ts';
-import { ownsIp, publicIp } from './machine.util.ts';
+import { cloudVm, ownsIp, publicIp } from './machine.util.ts';
 import { act, answer, check, fail, tag } from './milestone.util.ts';
 import { prepareCaddy } from './reach-caddy.util.ts';
 import { prepareFunnel } from './reach-funnel.util.ts';
@@ -39,15 +39,20 @@ export async function prepareDocker() {
 export async function prepareServer(): Promise<{ domain: string; reach: Reach }> {
   await prepareDocker();
   let ip = null as string | null;
+  let direct = false;
   await check(2, 'Finding how the internet reaches this machine', async () => {
     ip = await publicIp();
     if (!ip)
       throw new Error(
         'This machine is offline. Connect it to the internet, then run the same line again.',
       );
-    return ownsIp(ip) ? `Public IP ${ip}` : `Behind a router (the internet sees ${ip})`;
+    if (ownsIp(ip)) direct = true;
+    else if (await cloudVm()) {
+      direct = true;
+      return `Public IP ${ip} (a cloud server: open ports 80 and 443 in its provider's firewall)`;
+    }
+    return direct ? `Public IP ${ip}` : `Behind a router (the internet sees ${ip})`;
   });
-  const direct = ownsIp(ip ?? '');
   if (!direct)
     log.warn(
       `${tag(2)} This machine has no public IP, so phones reach it through a tunnel. While it sleeps or is off, your family can't send messages or sync.`,

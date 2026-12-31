@@ -15,6 +15,18 @@ export async function publicIp(): Promise<string | null> {
 export const ownsIp = (ip: string) =>
   Object.values(networkInterfaces()).some((list) => list?.some((a) => a.address === ip));
 
+/**
+ * True on a cloud VM (AWS, Lightsail, GCP, Azure, DigitalOcean, Hetzner...): its public IP is mapped
+ * 1:1 onto a private address, so `ownsIp` is false, yet ports opened in the provider's firewall
+ * reach it. They all answer at the link-local metadata address; a home router doesn't.
+ */
+export async function cloudVm(): Promise<boolean> {
+  const res = await fetch('http://169.254.169.254/', { signal: AbortSignal.timeout(1500) }).catch(
+    () => null,
+  );
+  return !!res;
+}
+
 /** The program listening on a TCP port, or null when the port is free. */
 export async function portUser(port: number): Promise<string | null> {
   const r = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fc'], {
