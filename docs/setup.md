@@ -58,7 +58,7 @@ You need Docker. On Linux the setup installs it if it's missing and adds your us
 1. Run the install line on that computer.
 2. Pick "This machine". The setup checks Docker and works out whether the internet can reach the machine directly.
 3. Pick how phones reach it:
-   - **Cloudflare Tunnel.** You need a domain in a Cloudflare account. The setup installs cloudflared, opens a login in your browser, asks for the hostname you want (for example `family.example.com`), creates the tunnel and its DNS record, and runs it beside the center.
+   - **Cloudflare Tunnel.** You need a domain on a Cloudflare account (the setup says so before it asks). The setup installs cloudflared, opens a login in your browser, asks for the hostname you want (for example `family.example.com`), creates the tunnel and its DNS record, and runs it beside the center.
    - **Tailscale Funnel.** You need Tailscale installed and logged in, with Funnel allowed for the machine. If it isn't allowed, the setup shows the Tailscale admin link to turn it on. You get a free `<machine>.ts.net` address.
 4. Type your family's name.
 5. Wait for the steps to finish. The first start downloads the images, which takes a few minutes.

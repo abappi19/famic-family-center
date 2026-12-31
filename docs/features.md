@@ -11,6 +11,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] The setup turns off Realtime "Allow public access" on a Supabase project through the API, or prints the dashboard link and waits ([setup.md](setup.md))
 - [x] With no Supabase account or project, the setup prints the sign-up and create-project links with the region and password advice ([setup.md](setup.md))
 - [x] The database password is tried against the project right after the question, with three tries ([setup.md](setup.md))
+- [x] Before the "how phones reach it" question, the setup says Cloudflare Tunnel needs a domain on Cloudflare ([setup.md](setup.md))
 - [x] One install line that installs Bun, downloads the latest release, checks its sha256 and runs `ffc` ([README](../README.md#set-one-up))
 - [x] Three targets: a Supabase project, this machine (Docker), or a VPS over SSH ([README](../README.md#set-one-up), [ffc](../packages/ffc-cli/README.md))
 - [x] This machine can be reached by its own address with Caddy and Let's Encrypt (a free `<ip>.sslip.io` name works), a Cloudflare Tunnel, or a Tailscale Funnel ([server guide](../apps/family-center/docs/server.md))

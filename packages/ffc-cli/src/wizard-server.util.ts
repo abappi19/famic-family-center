@@ -76,6 +76,9 @@ export async function prepareServer(): Promise<{ domain: string; reach: Reach }>
     log.warn(
       `${tag(2)} This machine has no public IP, so phones reach it through a tunnel. While it sleeps or is off, your family can't send messages or sync.`,
     );
+  log.info(
+    `${tag(2)} Cloudflare Tunnel needs a domain on a Cloudflare account. Tailscale Funnel needs none.`,
+  );
   const reach = answer(
     await select<Reach>({
       message: `${tag(2)} How phones reach it`,
