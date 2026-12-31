@@ -156,6 +156,8 @@ export function serverSteps(c: Context, log = console.log): Step[] {
           API_EXTERNAL_URL: `${url}/auth/v1`,
           SITE_URL: url,
           FUNCTIONS_VERIFY_JWT: 'false',
+          // Famic has its own accounts; Supabase Auth must not hand out sessions to anyone.
+          DISABLE_SIGNUP: 'true',
           FAMIC_REALTIME_JWKS: realtimeJwks(values.FAMIC_REALTIME_JWK as string, jwtSecret),
           FAMIC_REACH: c.reach,
           // The wizard hands the tunnel's token over in the environment; a rerun keeps the saved one.

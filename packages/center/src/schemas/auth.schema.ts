@@ -7,6 +7,8 @@ export const signupBody = t.Object({
   /** The person ticked "I am 18 or older". False means a parent must accept the terms. */
   adult: t.Optional(t.Boolean()),
   policyVersion: t.Optional(t.String({ maxLength: 16 })),
+  /** The invite being signed up with; required when the center's signup is `invite`. Not spent here. */
+  invite: t.Optional(t.String({ maxLength: 64 })),
 });
 
 export const loginBody = t.Object({

@@ -93,7 +93,11 @@ async function assertPublic(url: URL, deps: Deps) {
   if (addresses.some(isBlockedIp)) throw new PreviewError('That address is not allowed', true);
 }
 
-async function readCapped(response: Response, max: number): Promise<Uint8Array | null> {
+/** The body's bytes, or null once it passes `max` (the rest is not read). */
+export async function readCapped(
+  response: Pick<Response, 'body'>,
+  max: number,
+): Promise<Uint8Array | null> {
   const reader = response.body?.getReader();
   if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];

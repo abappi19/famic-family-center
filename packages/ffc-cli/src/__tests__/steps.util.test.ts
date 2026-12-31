@@ -44,6 +44,10 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     }
     return Response.json({ keys });
   }
+  if (url.endsWith('/config/auth')) {
+    posts.push(`${init.method} ${url} ${init.body}`);
+    return Response.json({});
+  }
   if (url.endsWith('/health')) return Response.json({ ok: true });
   if (url.endsWith('/admin/api/v1/families')) {
     posts.push(url);
@@ -137,8 +141,13 @@ describe('hosted deploy steps', () => {
       'FAMIC_PUBLIC_URL',
       'FAMIC_REALTIME_JWK',
       'FAMIC_SETUP_TOKEN',
+      'NODE_ENV',
     ]);
     expect(first.FAMIC_PUBLIC_URL).toBe(c.centerUrl);
+    expect(first.NODE_ENV).toBe('production');
+    expect(posts).toContain(
+      `PATCH https://api.supabase.com/v1/projects/${REF}/config/auth {"disable_signup":true}`,
+    );
     expect(posts.filter((u) => u.endsWith('/signing-keys'))).toHaveLength(1);
     expect(log.join('\n')).toContain('https://famic.axonpack.dev/join?f=x&i=C0DE');
     expect(log.join('\n')).not.toContain(first.FAMIC_SETUP_TOKEN);

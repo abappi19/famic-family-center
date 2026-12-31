@@ -8,7 +8,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { setDrivers } from '../drivers';
 import { localFiles } from '../drivers/files/local-files.driver';
 import { app } from './app.fixture';
-import { MAX_UPLOAD_BYTES, purgeExpiredAttachments } from '../services/attachment.service';
+import {
+  MAX_UPLOAD_BYTES,
+  purgeExpiredAttachments,
+  readUpload,
+} from '../services/attachment.service';
 
 import { call, joinFamily, registerDevice, signUp } from './api.fixture';
 
@@ -125,6 +129,38 @@ describe('attachments', () => {
     expect((await upload(ana.token, [bobDevice.id], blob(MAX_UPLOAD_BYTES + 1))).status).toBe(413);
     expect((await upload(ana.token, ['not-a-uuid'], blob())).status).toBe(400);
     expect((await download(ana.token, 'not-a-uuid')).status).toBe(400);
+  });
+
+  it('refuses an oversized upload before reading it, and a body that grows past the cap', async () => {
+    const { ana, bobDevice } = await setup();
+    let pulled = 0;
+    const endless = () =>
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulled += 1;
+          controller.enqueue(new Uint8Array(1024 * 1024));
+        },
+      });
+    const response = await app.handle(
+      new Request(`http://famic.test/attachments?to=${bobDevice.id}`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${ana.token}`,
+          'content-type': 'application/octet-stream',
+          'content-length': String(MAX_UPLOAD_BYTES + 1),
+        },
+        body: blob(),
+      }),
+    );
+    expect(response.status).toBe(413);
+
+    const streamed = new Request('http://famic.test/attachments', {
+      method: 'POST',
+      body: endless(),
+      duplex: 'half',
+    } as RequestInit);
+    await expect(readUpload(streamed)).rejects.toMatchObject({ status: 413 });
+    expect(pulled).toBeLessThan(MAX_UPLOAD_BYTES / (1024 * 1024) + 3);
   });
 
   it('refuses large bodies on every other route', async () => {

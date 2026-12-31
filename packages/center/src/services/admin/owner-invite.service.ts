@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../db/client';
 import { families, ownerInvite } from '../../db/schema';
 import { status } from '../../utils/http-error.util';
+import { centerFamily } from '../family.service';
 import { createInvite, INVITE_TTL_MS, newInviteCode } from '../invite.service';
 import { requireAdmin } from './admin-access.service';
 import { verifySetupToken } from './operator.service';
@@ -38,7 +39,7 @@ export async function centerFamilyInvite(
   apiUrl: string,
   now = Date.now(),
 ): Promise<AdminCreateFamilyResponse> {
-  const [family] = await db.select().from(families).limit(1);
+  const family = await centerFamily();
   if (family) {
     const invite = await createInvite(family.id, family.createdBy);
     return reply(apiUrl, family.id, invite.code, invite.expiresAt);
