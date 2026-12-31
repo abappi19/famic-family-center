@@ -14,8 +14,8 @@ centers), the web console,
       `PUT /me/google` links Google to a password account. Off until famic's client ID is set
 - [x] Devices: register, keys and prekeys, push token, name, details, and the user directory with
       key bundles and avatars
-- [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery or after the
-      retention days
+- [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery or after
+      7 days
 - [x] Live updates: a realtime token and channel, presence and last seen
 - [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
       to an email), the owner handover, relationships, family devices, and a sync feed
@@ -41,6 +41,36 @@ centers), the web console,
 The same routes serve both hosts. What differs per host is a driver: where files go, how a
 message is published to the phones, how push leaves. The center never sees message text, and
 push text names people and the family, never what anyone wrote.
+
+## The descriptor
+
+`GET /.well-known/famic-center` (and `/famic-center`, for a host whose function names can't start
+with a dot) returns one signed document. The signature is Ed25519 over its canonical JSON.
+
+- `capabilities` lists what the owner has on: `push:gateway`, `attachments`, `gifs` (a key is set)
+  and `linkPreviews`.
+- `signup` (`open` or `invite`), `families` (`single` or `multi`), `protocol` (`min` and `max`),
+  `minClientVersion` and `limits.maxUploadBytes`.
+- `endpoints.region` on a Supabase project: the database's region. Devices send it back as
+  `x-region`, so each function runs next to the database.
+- `googleClientIds` when Google sign-in is on.
+
+A client older than `minClientVersion` gets a 426.
+
+## Cleanup jobs
+
+Two `pg_cron` jobs run on the Supabase host (`famic.purge` and `famic.ping_retention`):
+
+- `famic-purge`, every minute: deletes unfinished sessions older than 10 minutes, expired invites
+  and link requests, finished rate-limit rows, last-seen rows older than 30 days, and the realtime
+  device messages older than 5 minutes.
+- `famic-retention`, daily at 03:30: calls `POST /internal/retention` with the cron secret. The
+  pass deletes envelopes nobody collected after 7 days, attachments after 30 days and applied sync
+  ops after 30 days, and logs the run for the admin health page. Without the secret the route
+  answers 404.
+
+The owner's `retentionDays` and `maxMembers` settings can be saved but nothing reads them yet: the
+windows above are fixed.
 
 ## Google sign-in
 
