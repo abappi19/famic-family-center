@@ -24,8 +24,17 @@ export async function changePassword(
     if (!(await verifyPassword(input.current, row!.passwordHash)))
       throw status(403, { error: 'Wrong password' });
   } else {
-    const [session] = await db.select().from(sessions).where(eq(sessions.id, sessionId));
-    if (!deviceId || Date.now() - session!.createdAt.getTime() < RECOVERY_AGE_MS)
+    const [session] = await db
+      .select({ createdAt: sessions.createdAt, platform: devices.platform })
+      .from(sessions)
+      .leftJoin(devices, eq(devices.id, sessions.deviceId))
+      .where(eq(sessions.id, sessionId));
+    // A browser is a companion the phone scanned in: it never resets the password on its own.
+    if (
+      !deviceId ||
+      session!.platform === 'web' ||
+      Date.now() - session!.createdAt.getTime() < RECOVERY_AGE_MS
+    )
       throw status(403, { error: 'Enter your current password' });
   }
 
