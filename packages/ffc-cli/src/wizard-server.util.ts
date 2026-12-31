@@ -55,8 +55,8 @@ export async function prepareDocker() {
 }
 
 /** Milestone 6 for this machine: Docker, its address, and how phones reach the center. */
-export async function prepareServer(): Promise<{ domain: string; reach: Reach }> {
-  await prepareDocker();
+export async function prepareServer(lite = false): Promise<{ domain: string; reach: Reach }> {
+  if (!lite) await prepareDocker();
   let ip = null as string | null;
   let direct = false;
   await check(2, 'Finding how the internet reaches this machine', async () => {
@@ -72,6 +72,14 @@ export async function prepareServer(): Promise<{ domain: string; reach: Reach }>
     }
     return direct ? `Public IP ${ip}` : `Behind a router (the internet sees ${ip})`;
   });
+  // The lite center gets its certificate through Caddy and runs coturn, which a tunnel can't carry.
+  if (lite) {
+    if (!direct)
+      fail(
+        'The lite center needs a public IP: this machine is behind a router. Run it on a VPS, or on a machine with at least 1.5 GB of memory to use the full stack with a tunnel.',
+      );
+    return { domain: await prepareCaddy(ip ?? ''), reach: 'caddy' };
+  }
   if (!direct)
     log.warn(
       `${tag(2)} This machine has no public IP, so phones reach it through a tunnel. While it sleeps or is off, your family can't send messages or sync.`,
