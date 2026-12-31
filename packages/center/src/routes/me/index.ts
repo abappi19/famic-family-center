@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 
 import { authMiddleware } from '../../middlewares/auth.middleware';
+import { membershipOf } from '../../services/member-access.service';
 import { deleteOwnAccount } from '../../services/account.service';
 import { findDevice, toPublicDevice } from '../../services/device.service';
 import { updateProfile } from '../../services/profile.service';
@@ -15,7 +16,11 @@ export const meRoute = new Elysia({ prefix: '/me' })
   .use(authMiddleware)
   .get('/', async ({ user, deviceId }) => {
     const device = deviceId ? await findDevice(deviceId) : null;
-    return { user, device: device && toPublicDevice(device) };
+    return {
+      user,
+      device: device && toPublicDevice(device),
+      membership: await membershipOf(user.id),
+    };
   })
   .patch('/', async ({ user, body }) => ({ user: await updateProfile(user.id, body) }), {
     body: updateProfileBody,

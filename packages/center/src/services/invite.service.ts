@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import { familyInvites } from '../db/schema';
@@ -49,15 +49,31 @@ export function assertInviteEmail(
     });
 }
 
-export async function findLiveInvite(code: string) {
-  const [invite] = await db
-    .select()
+const INVITE_GONE = {
+  used: { error: 'This invite was already used', code: 'invite-used' },
+  expired: { error: 'This invite has expired or does not exist', code: 'invite-expired' },
+};
+
+/** 404 with a code the app shows: `invite-used`, or `invite-expired` (also for a code never made). */
+async function inviteGone(code: string) {
+  const [row] = await db
+    .select({ usedAt: familyInvites.usedAt })
     .from(familyInvites)
-    .where(
-      and(eq(familyInvites.code, normaliseCode(code)), gt(familyInvites.expiresAt, new Date())),
-    )
+    .where(eq(familyInvites.code, normaliseCode(code)))
     .limit(1);
-  if (!invite) throw status(404, { error: 'This invite has expired or does not exist' });
+  return status(404, row?.usedAt ? INVITE_GONE.used : INVITE_GONE.expired);
+}
+
+const liveInvite = (code: string) =>
+  and(
+    eq(familyInvites.code, normaliseCode(code)),
+    gt(familyInvites.expiresAt, new Date()),
+    isNull(familyInvites.usedAt),
+  );
+
+export async function findLiveInvite(code: string) {
+  const [invite] = await db.select().from(familyInvites).where(liveInvite(code)).limit(1);
+  if (!invite) throw await inviteGone(code);
   return invite;
 }
 
@@ -65,7 +81,13 @@ export async function listInvites(familyId: string) {
   return db
     .select()
     .from(familyInvites)
-    .where(and(eq(familyInvites.familyId, familyId), gt(familyInvites.expiresAt, new Date())));
+    .where(
+      and(
+        eq(familyInvites.familyId, familyId),
+        gt(familyInvites.expiresAt, new Date()),
+        isNull(familyInvites.usedAt),
+      ),
+    );
 }
 
 export async function revokeInvite(familyId: string, code: string) {
@@ -74,14 +96,13 @@ export async function revokeInvite(familyId: string, code: string) {
     .where(and(eq(familyInvites.familyId, familyId), eq(familyInvites.code, normaliseCode(code))));
 }
 
-/** Single use: the delete is the claim, so two people racing for one code cannot both get in. */
+/** Single use: the update is the claim, so two people racing for one code cannot both get in. */
 export async function consumeInvite(code: string) {
   const [invite] = await db
-    .delete(familyInvites)
-    .where(
-      and(eq(familyInvites.code, normaliseCode(code)), gt(familyInvites.expiresAt, new Date())),
-    )
+    .update(familyInvites)
+    .set({ usedAt: new Date() })
+    .where(liveInvite(code))
     .returning();
-  if (!invite) throw status(404, { error: 'This invite has expired or does not exist' });
+  if (!invite) throw await inviteGone(code);
   return invite;
 }

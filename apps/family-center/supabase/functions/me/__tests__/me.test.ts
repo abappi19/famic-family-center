@@ -36,6 +36,9 @@ vi.mock('@famic/center/services/profile.service', () => ({
   updateProfile: async (id: string, body: object) => ({ id, ...body }),
   acceptPolicy: async () => ({ id: 'u1' }),
 }));
+vi.mock('@famic/center/services/member-access.service', () => ({
+  membershipOf: async () => ({ status: 'none', familyId: null, at: null }),
+}));
 vi.mock('@famic/center/services/account.service', () => ({
   deleteOwnAccount: async () => {
     throw status(403, { error: 'That’s not the Google account on this account' });
@@ -93,6 +96,7 @@ describe('me', () => {
     expect(await res.json()).toEqual({
       user: signedIn.user,
       device: { id: 'd1', name: 'Phone', public: true },
+      membership: { status: 'none', familyId: null, at: null },
     });
   });
 

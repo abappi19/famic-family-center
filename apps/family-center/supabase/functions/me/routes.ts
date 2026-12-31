@@ -12,6 +12,7 @@ import {
 import { deleteOwnAccount, exportAccount } from '@famic/center/services/account.service';
 import { removeAvatar, setAvatar } from '@famic/center/services/avatar.service';
 import { readBackupKey, storeBackupKey } from '@famic/center/services/backup-key.service';
+import { membershipOf } from '@famic/center/services/member-access.service';
 import { findDevice, toPublicDevice } from '@famic/center/services/device.service';
 import { requireDevice } from '@famic/center/services/own-device.service';
 import { acceptPolicy, updateProfile } from '@famic/center/services/profile.service';
@@ -39,7 +40,11 @@ export const routes = [
     auth: true,
     handle: async ({ auth }) => {
       const device = auth.deviceId ? await findDevice(auth.deviceId) : null;
-      return { user: auth.user, device: device && toPublicDevice(device) };
+      return {
+        user: auth.user,
+        device: device && toPublicDevice(device),
+        membership: await membershipOf(auth.user.id),
+      };
     },
   }),
   route({

@@ -25,6 +25,7 @@ const preview = new Elysia().get('/', async ({ params }) => {
   const family = await getFamily(invite.familyId);
   return {
     family: { id: family.id, name: family.name, memberCount: await memberCount(family.id) },
+    status: 'valid',
     expiresAt: invite.expiresAt,
     // Only that it is locked: the address stays with the admin who picked it.
     ...(invite.email ? { emailLocked: true } : {}),

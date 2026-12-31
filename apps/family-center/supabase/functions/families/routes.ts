@@ -28,7 +28,7 @@ import {
   transferOwnership,
   updateFamily,
 } from '@famic/center/services/family.service';
-import { endCenterAccess } from '@famic/center/services/member-access.service';
+import { endCenterAccess, recordAccessNotice } from '@famic/center/services/member-access.service';
 import { createInvite, listInvites, revokeInvite } from '@famic/center/services/invite.service';
 import {
   acceptRelationship,
@@ -127,7 +127,9 @@ export const routes = [
       if (was && !(was === 'pending' && self))
         await announceMemberEvent(id, event, auth.user.id, userId);
       // After the notice, which needs the devices. A declined request never had access to end.
-      if (was === 'active') await endCenterAccess(userId);
+      if (was === 'active') await endCenterAccess(userId, self ? 'left' : 'removed', id);
+      // A refusal is told to the requester, who can read it in `GET /me`.
+      if (was === 'pending' && !self) await recordAccessNotice(userId, 'rejected', id);
       return { ok: true };
     },
   }),

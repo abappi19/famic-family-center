@@ -40,7 +40,7 @@ const COPIES: Record<string, string> = {
   'shared/src/center/descriptor.type.ts': '0a2cf810987e4e42',
   'shared/src/center/calls.type.ts': 'b624f66290042e74',
   'shared/src/center/directory.type.ts': '6bbce18b780722c7',
-  'shared/src/center/realtime.type.ts': 'bf75e8fac2f7010d',
+  'shared/src/center/realtime.type.ts': 'db0f7373b52b36ac',
   'shared/src/center/join-link.util.ts': '94fe5ecb0d0d5dda',
   'shared/src/center/reserved-name.util.ts': '0199807ea7f5357e',
 };

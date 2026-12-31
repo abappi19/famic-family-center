@@ -261,5 +261,6 @@ export async function deleteFamily(familyId: string, userId: string) {
     .where(eq(familyMembers.familyId, familyId));
   await db.delete(families).where(eq(families.id, familyId));
   // The others have no family left here: their phones drop to local mode.
-  for (const { userId: member } of members) if (member !== userId) await endCenterAccess(member);
+  for (const { userId: member } of members)
+    if (member !== userId) await endCenterAccess(member, 'family_deleted', familyId);
 }

@@ -3,7 +3,7 @@ import { and, eq, gt, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { db } from '../db/client';
-import { devices, sessions, users } from '../db/schema';
+import { accessNotices, devices, sessions, users } from '../db/schema';
 import { status } from '../utils/http-error.util';
 import { type PublicUser, toPublicUser } from '../utils/public-user.util';
 
@@ -50,6 +50,22 @@ export async function findSession(token: string, now = Date.now()) {
     )
     .limit(1);
   return row ?? null;
+}
+
+const ENDED_ERRORS = {
+  removed: 'You were removed from this family.',
+  left: 'You left this family.',
+  family_deleted: 'This family was deleted.',
+  rejected: 'Sign in again',
+} as const;
+
+/** Why this token's session ended, if it ended by leaving a family. */
+async function endedReason(token: string) {
+  const [notice] = await db
+    .select({ reason: accessNotices.reason })
+    .from(accessNotices)
+    .where(sql`${hashToken(token)} = any(${accessNotices.tokenHashes})`);
+  return notice && notice.reason !== 'rejected' ? notice.reason : null;
 }
 
 /** A browser with no word from its phone for this long is signed out until it is scanned again. */
@@ -127,7 +143,14 @@ export async function authenticate(
   { cached = false }: { cached?: boolean } = {},
 ): Promise<Auth> {
   const found = token ? await sessionFor(token, cached) : null;
-  if (!found) throw status(401, { error: 'Sign in again' });
+  if (!found) {
+    // A session ended by leaving the family says why, in `code`.
+    const code = token ? await endedReason(token) : null;
+    throw status(401, {
+      error: code ? ENDED_ERRORS[code] : 'Sign in again',
+      ...(code && { code }),
+    });
+  }
   const code = companionProblem(found);
   if (code) throw status(401, { error: COMPANION_ERRORS[code], code });
 

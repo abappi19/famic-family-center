@@ -45,7 +45,7 @@ export type DeviceMessage =
       familyId?: string;
       directory?: DirectorySnapshot;
     }
-  | { type: 'signed-out'; seq?: number };
+  | { type: 'signed-out'; reason?: 'removed' | 'left' | 'family_deleted'; seq?: number };
 
 /** Client to client, on `u:<userId>`. */
 export type UserMessage =
