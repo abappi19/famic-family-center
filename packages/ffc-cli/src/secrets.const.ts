@@ -1,3 +1,4 @@
+import type { Reach } from './args.util.ts';
 import { newCenterKey, newRealtimeJwk, newToken } from './keys.util.ts';
 
 /**
@@ -16,3 +17,11 @@ export const SETUP_TOKEN = 'FAMIC_SETUP_TOKEN';
 
 /** Firebase service account JSON (one line), from `--fcm-service-account`; kept in the state file. */
 export const FCM_SECRET = 'FCM_SERVICE_ACCOUNT';
+
+/**
+ * Which header the center reads the caller's address from (`clientIp` in `@famic/center`): what
+ * Cloudflare sets for a Supabase project and a tunnel, the entry Caddy or Funnel vouches for in
+ * `x-forwarded-for` on this machine, and the one the local stack's gateway appends.
+ */
+export const trustProxy = (target: 'hosted' | 'local' | Reach) =>
+  target === 'hosted' || target === 'tunnel' ? 'cloudflare' : target === 'local' ? 'xff' : 'xff:2';

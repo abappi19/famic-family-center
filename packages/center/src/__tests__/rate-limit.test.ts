@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { postgresKv } from '../drivers/kv/postgres-kv.driver';
 import { BUDGETS } from '../services/rate-budget.const';
-import { checkRouteBudgets, recordFailure } from '../services/rate-limit.service';
+import { checkRouteBudgets, clientIp, recordFailure } from '../services/rate-limit.service';
 import { call } from './api.fixture';
 
 const hit = (key: string, now: number, by: 0 | 1 = 1, windowMs = 1000) =>
@@ -96,5 +96,34 @@ describe('normal traffic', () => {
     await minute('/attachments/:id/ack', 20);
     await minute('/link-preview', 20, 'GET');
     await minute('/v1/last-seen', 4, 'GET');
+  });
+});
+
+const request = (headers: Record<string, string>) => ({
+  request: new Request('http://x', { headers }),
+  server: { requestIP: () => ({ address: '172.18.0.5' }) },
+});
+
+describe('client address', () => {
+  it('reads the entry its proxies vouch for and never the one a caller sends', () => {
+    const spoofed = {
+      'x-forwarded-for': '6.6.6.6, 1.2.3.4, 172.18.0.9',
+      'cf-connecting-ip': '7.7.7.7',
+    };
+    const read = (mode?: string) => {
+      if (mode) process.env.TRUST_PROXY = mode;
+      else delete process.env.TRUST_PROXY;
+      return clientIp(request(spoofed));
+    };
+    try {
+      expect(read()).toBe('172.18.0.5');
+      expect(read('xff')).toBe('172.18.0.9');
+      expect(read('xff:2')).toBe('1.2.3.4');
+      expect(read('cloudflare')).toBe('7.7.7.7');
+      process.env.TRUST_PROXY = 'xff:3';
+      expect(clientIp(request({ 'x-forwarded-for': '1.2.3.4' }))).toBe('172.18.0.5');
+    } finally {
+      process.env.TRUST_PROXY = 'cloudflare';
+    }
   });
 });

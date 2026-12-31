@@ -133,21 +133,38 @@ export async function recordFailure(method: string, route: string, who: Who, now
 type RequestContext = {
   request: Request;
   // `onRequest` runs before Elysia parses headers into a record, so it may be absent there; fall
-  // back to the raw `Request` headers, which always carry what Cloudflare set.
+  // back to the raw `Request` headers.
   headers?: Record<string, string | undefined>;
   server: { requestIP: (request: Request) => { address: string } | null } | null;
 };
 
 /**
- * The caller's address. The socket's by default: any header can be sent by anyone. Behind the
- * Cloudflare tunnel every socket is cloudflared, so with `TRUST_PROXY=cloudflare` the address comes
- * from `cf-connecting-ip`, which Cloudflare overwrites on the way in. `x-forwarded-for` is never
- * read.
+ * The caller's address, as `TRUST_PROXY` says the center is reached. Any header can be sent by
+ * anyone, so only the one the proxies in front overwrite or append counts:
+ *
+ * - unset: the socket's address.
+ * - `cloudflare`: `cf-connecting-ip`, which Cloudflare overwrites on the way in. For a Supabase
+ *   project (behind Cloudflare) and a Cloudflare Tunnel; spoofable anywhere else.
+ * - `xff` or `xff:<n>`: the `n`th entry from the right of `x-forwarded-for` (default 1). Each
+ *   proxy appends the address it saw, so entries left of the trusted ones are the caller's to
+ *   invent. The stack's gateway (Envoy, Kong) appends one; Caddy and Tailscale Funnel in front of it
+ *   replace the header with the caller's address first, so those reaches use `xff:2`.
  */
 export function clientIp({ request, headers, server }: RequestContext): string {
-  if (env.trustProxy === 'cloudflare') {
-    const cf = headers?.['cf-connecting-ip'] ?? request.headers.get('cf-connecting-ip');
+  const header = (name: string) => headers?.[name] ?? request.headers.get(name) ?? undefined;
+  const mode = env.trustProxy;
+  if (mode === 'cloudflare') {
+    const cf = header('cf-connecting-ip');
     if (cf) return cf;
+  }
+  const xff = mode && /^xff(?::(\d))?$/.exec(mode);
+  if (xff) {
+    const hops =
+      header('x-forwarded-for')
+        ?.split(',')
+        .map((entry) => entry.trim()) ?? [];
+    const found = hops[hops.length - Number(xff[1] ?? 1)];
+    if (found) return found;
   }
   return server?.requestIP(request)?.address ?? 'unknown';
 }

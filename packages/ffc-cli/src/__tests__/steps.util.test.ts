@@ -137,8 +137,11 @@ describe('hosted deploy steps', () => {
       'FAMIC_PUBLIC_URL',
       'FAMIC_REALTIME_JWK',
       'FAMIC_SETUP_TOKEN',
+      'TRUST_PROXY',
     ]);
     expect(first.FAMIC_PUBLIC_URL).toBe(c.centerUrl);
+    // A Supabase project sits behind Cloudflare, which sets the caller's address.
+    expect(first.TRUST_PROXY).toBe('cloudflare');
     expect(posts.filter((u) => u.endsWith('/signing-keys'))).toHaveLength(1);
     expect(log.join('\n')).toContain('https://famic.axonpack.dev/join?f=x&i=C0DE');
     expect(log.join('\n')).not.toContain(first.FAMIC_SETUP_TOKEN);

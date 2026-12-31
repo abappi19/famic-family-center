@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import type { Context } from './context.util.ts';
 import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { exec } from './run.util.ts';
-import { SETUP_TOKEN } from './secrets.const.ts';
+import { SETUP_TOKEN, trustProxy } from './secrets.const.ts';
 import {
   COMPOSE_PROJECT,
   composeOverride,
@@ -141,7 +141,7 @@ export function serverSteps(c: Context, log = console.log): Step[] {
       run: () => {
         const have = readEnvFile(c.secretsFile);
         if (c.fcm) have.FCM_SERVICE_ACCOUNT = readServiceAccount(c.fcm);
-        values = resolveSecrets(have, c.centerUrl);
+        values = { ...resolveSecrets(have, c.centerUrl), TRUST_PROXY: trustProxy(c.reach) };
         writeEnvFile(c.secretsFile, values);
 
         const fresh = !existsSync(envFile);
