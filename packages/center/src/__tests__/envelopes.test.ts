@@ -1,6 +1,7 @@
 import { verifyBundle } from '@famic/crypto';
 import { describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_RETENTION_DAYS } from '../consts/retention.const';
 import { push } from '../services/push.service';
 
 import { call, fakeKey, joinFamily, registerDevice, signUp } from './api.fixture';
@@ -289,5 +290,26 @@ describe('waiting cap', () => {
       body: { messages: [twice, twice] },
     });
     expect(sent.status).toBe(400);
+  });
+
+  it('keeps envelopes for the retention days the owner set', async () => {
+    const { ana, bobDevice } = await setup();
+    const send = () =>
+      call('POST', '/envelopes', {
+        token: ana.token,
+        body: { messages: [{ deviceId: bobDevice.id, ciphertext: 'x' }] },
+      });
+    const { purgeExpiredEnvelopes } = await import('../services/retention.service');
+    const { updateSettings } = await import('../services/center-settings.service');
+    const threeDays = Date.now() + 3 * 24 * 60 * 60 * 1000;
+    try {
+      await send();
+      await updateSettings({ retentionDays: 10 });
+      expect(await purgeExpiredEnvelopes(threeDays)).toBe(0);
+      await updateSettings({ retentionDays: 2 });
+      expect(await purgeExpiredEnvelopes(threeDays)).toBeGreaterThan(0);
+    } finally {
+      await updateSettings({ retentionDays: DEFAULT_RETENTION_DAYS });
+    }
   });
 });

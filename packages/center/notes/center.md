@@ -14,8 +14,8 @@ centers), the web console,
       `PUT /me/google` links Google to a password account. Off until famic's client ID is set
 - [x] Devices: register, keys and prekeys, push token, name, details, and the user directory with
       key bundles and avatars
-- [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery or after the
-      retention days
+- [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery, or when an
+      undelivered one is older than the `retentionDays` setting (1 to 365, 7 by default)
 - [x] Live updates: a realtime token and channel, presence and last seen
 - [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
       to an email), the owner handover, relationships, family devices, and a sync feed

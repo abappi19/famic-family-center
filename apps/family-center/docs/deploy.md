@@ -91,7 +91,7 @@ When the secret is set the functions push straight to FCM: they sign an OAuth as
 ## What the migrations add
 
 - Policies on `realtime.messages` for the private topics `d:<deviceId>`, `u:<userId>` and `f:<familyId>`, checked against the token's `sub` and `did` claims.
-- `pg_cron` jobs: `famic-purge` (every minute: stale sessions, invites, link requests, rate limits, old last-seen rows, and device messages older than 5 minutes in `realtime.messages`) and `famic-retention` (03:30, calls `/internal/retention` through `pg_net`).
+- `pg_cron` jobs: `famic-purge` (every minute: stale sessions, invites, link requests, rate limits, old last-seen rows, and device messages older than 5 minutes in `realtime.messages`) and `famic-retention` (03:30, calls `/internal/retention` through `pg_net`; it deletes undelivered envelopes older than the center's `retentionDays` setting, 7 days unless the owner sets 1 to 365).
 - No access to `public` tables for the `anon` and `authenticated` roles. Only the center, on its own database connection, reads them.
 
 ## Not checked on a hosted project yet
