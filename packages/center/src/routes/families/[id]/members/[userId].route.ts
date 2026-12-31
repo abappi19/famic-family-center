@@ -1,6 +1,7 @@
 import { Elysia, status } from 'elysia';
 
 import { authMiddleware } from '../../../../middlewares/auth.middleware';
+import { endCenterAccess } from '../../../../services/member-access.service';
 import { announceMemberEvent } from '../../../../services/family-events.service';
 import { requireMember } from '../../../../services/family-access.service';
 import { approveMember, removeMember, setRole } from '../../../../services/family.service';
@@ -35,6 +36,8 @@ export const memberRoute = new Elysia({ prefix: '/:userId' })
     const event = userId === user.id ? 'left' : was === 'pending' ? 'declined' : 'removed';
     // Withdrawing a request is not "left the family": nobody was told they were in.
     if (was && !(was === 'pending' && userId === user.id))
-      void announceMemberEvent(id, event, user.id, userId);
+      await announceMemberEvent(id, event, user.id, userId);
+    // After the notice, which needs the devices. A declined request never had access to end.
+    if (was === 'active') await endCenterAccess(userId);
     return { ok: true };
   });

@@ -52,7 +52,8 @@ describe('member event pushes', () => {
   });
 
   it('tells a declined, removed or leaving member’s side what happened', async () => {
-    const { ana, cat, id } = await setUp();
+    const { ana, cat: first, id } = await setUp();
+    let cat = first;
     const spy = vi.spyOn(push, 'notice').mockResolvedValue();
     await ask(id, ana.token, cat.token);
     await call('DELETE', `/families/${id}/members/${cat.user.id}`, { token: ana.token });
@@ -70,6 +71,8 @@ describe('member event pushes', () => {
       [cat.user.id],
       `${ana.user.fullName} removed you from the family`,
     ]);
+    // A removed member's session ends, so the same person signs in again to ask once more.
+    cat = await signUp('cat');
 
     await ask(id, ana.token, cat.token);
     await call('PATCH', `/families/${id}/members/${cat.user.id}`, {

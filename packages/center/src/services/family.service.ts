@@ -14,6 +14,7 @@ import { ageBandOf, hasChildRole } from './birthdate.service';
 import { followFamilyName, loadSettings } from './center-settings.service';
 import { assertFamilyHasRoom } from './family-capacity.service';
 import { requireMember } from './family-access.service';
+import { endCenterAccess } from './member-access.service';
 import { forgetMember } from './relationship.service';
 import { status } from '../utils/http-error.util';
 
@@ -257,5 +258,11 @@ export async function deleteFamily(familyId: string, userId: string) {
   if (family.createdBy !== userId) {
     throw status(403, { error: 'Only the owner can delete the family' });
   }
+  const members = await db
+    .select({ userId: familyMembers.userId })
+    .from(familyMembers)
+    .where(eq(familyMembers.familyId, familyId));
   await db.delete(families).where(eq(families.id, familyId));
+  // The others have no family left here: their phones drop to local mode.
+  for (const { userId: member } of members) if (member !== userId) await endCenterAccess(member);
 }

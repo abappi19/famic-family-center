@@ -156,7 +156,8 @@ describe('families', () => {
       token: owner.token,
     });
     expect(removed.status).toBe(200);
-    expect((await call('GET', `/families/${familyId}`, { token: kid.token })).status).toBe(404);
+    // Their session ended with their last family, so the phone drops to local mode.
+    expect((await call('GET', `/families/${familyId}`, { token: kid.token })).status).toBe(401);
 
     const left = await call('DELETE', `/families/${familyId}/members/${other.user.id}`, {
       token: other.token,

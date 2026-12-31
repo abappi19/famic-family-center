@@ -44,6 +44,10 @@ centers), the web console,
       center asks that gateway to wake it, with no text; a dead handle is dropped
 - [x] Admin API: setup, claim, operator session, settings, health, usage, audit, meta, the owner
       invite
+- [x] A member who is removed or leaves, and every other member of a deleted family, loses their
+      sessions and devices on this center at once: the next request is a 401, open sockets hear
+      `signed-out`, and the phone drops to local mode. The account stays, so an invite can bring
+      them back
 - [x] Expenses and todos routes (kept; the phones now hold these and share them as encrypted
       list-ops)
 - [x] Rate limits counted in Postgres on every host, with lockouts for sign-in, invite and
