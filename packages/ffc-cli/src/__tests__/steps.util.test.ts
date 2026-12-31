@@ -11,10 +11,15 @@ import { deploySteps, RETIRED_FUNCTIONS } from '../steps.util.ts';
 
 const calls: string[][] = [];
 let secretNames = '';
+let functionSlugs: string[] = [];
 vi.mock('node:child_process', async () => {
   const { EventEmitter } = await import('node:events');
   const stdout = (args: string[]) =>
-    args[0] === 'secrets' && args[1] === 'list' ? secretNames : '';
+    args[0] === 'secrets' && args[1] === 'list'
+      ? secretNames
+      : args[0] === 'functions' && args[1] === 'list'
+        ? `Target: project x\n${JSON.stringify(functionSlugs.map((slug) => ({ slug, name: slug })))}`
+        : '';
   return {
     spawnSync: (bin: string, args: string[]) => {
       calls.push([bin, ...args]);
@@ -116,6 +121,7 @@ beforeEach(() => {
   posts.length = 0;
   keys = [];
   secretNames = '';
+  functionSlugs = [...RETIRED_FUNCTIONS, 'api', 'famic-center', 'invites'];
   process.env.SUPABASE_ACCESS_TOKEN = 'sbp_test';
 });
 
@@ -157,6 +163,17 @@ describe('hosted deploy steps', () => {
     expect(at((a) => a[2] === 'delete')).toBeGreaterThan(vault);
     // pg_cron's `<url>/internal/retention` reaches the router, not the deleted function.
     expect(c.cronUrl).toBe(`${c.centerUrl}/api`);
+  });
+
+  it('deletes only the older functions the project has, and none when it has none', async () => {
+    functionSlugs = ['api', 'health', 'famic-center'];
+    await run(context());
+    const deleted = () => calls.filter((a) => a[2] === 'delete').map((a) => a[3]);
+    expect(deleted()).toEqual(['health']);
+    calls.length = 0;
+    functionSlugs = ['api', 'famic-center', 'invites'];
+    await run(context());
+    expect(deleted()).toEqual([]);
   });
 
   it('a rerun reuses the keys, imports the realtime key once, and makes a new setup token', async () => {
