@@ -1,3 +1,4 @@
+import { openAsBlob } from 'node:fs';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -16,6 +17,11 @@ export const localFiles: FilesDriver = {
   async get(path) {
     const bytes = await readFile(join(root(), path)).catch(() => null);
     return bytes && new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length);
+  },
+  async open(path) {
+    const file = join(root(), path);
+    // Bun's `openAsBlob` doesn't throw for a missing file, so check first.
+    return (await stat(file).catch(() => null)) ? openAsBlob(file) : null;
   },
   async delete(path) {
     await rm(join(root(), path), { force: true });

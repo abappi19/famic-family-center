@@ -9,6 +9,8 @@ export type FilesDriver = {
   delete(path: string): Promise<void>;
   /** Top-level names whose file is older than `before` (epoch ms). */
   olderThan(before: number): Promise<string[]>;
+  /** The file as a lazy Blob, so a download streams from disk instead of loading it whole. */
+  open?(path: string): Promise<Blob | null>;
   /** A short-lived download link, for stores that serve files themselves; null to stream instead. */
   signedUrl?(path: string, seconds: number): Promise<string | null>;
   /** For health: whether the store answers, or null when it has nowhere to put files (no bucket). */

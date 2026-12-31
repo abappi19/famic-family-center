@@ -91,7 +91,7 @@ export async function storeAttachment(
 export async function fetchAttachment(
   deviceId: string,
   id: string,
-): Promise<{ bytes: Uint8Array } | { url: string }> {
+): Promise<{ bytes: Uint8Array | Blob } | { url: string }> {
   const [recipient] = await db
     .select({ fetchedAt: attachmentRecipients.fetchedAt })
     .from(attachmentRecipients)
@@ -103,7 +103,7 @@ export async function fetchAttachment(
   // A store that serves files itself hands out a one-minute link instead of streaming them here.
   const url = await drivers().files.signedUrl?.(id, SIGNED_URL_SECONDS);
   if (url) return { url };
-  const bytes = await drivers().files.get(id);
+  const bytes = (await drivers().files.open?.(id)) ?? (await drivers().files.get(id));
   if (!bytes) throw status(404, { error: 'That file is no longer available' });
   return { bytes };
 }
