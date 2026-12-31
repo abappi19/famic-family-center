@@ -15,11 +15,14 @@ import {
   checkRate,
   checkRouteBudgets,
   clientIp,
+  FAILURE_STATUSES,
   GLOBAL_IP_LIMIT,
   MINUTE,
+  recordFailure,
 } from '@famic/center/services/rate-limit.service';
 import { type Auth, authenticate, bearerToken } from '@famic/center/services/session.service';
 import { ETAG_ROUTES, withEtag } from '@famic/center/utils/etag.util';
+import { HttpError } from '@famic/center/utils/http-error.util';
 
 import { mapError, validate } from './errors.util';
 import { cors } from './headers.util';
@@ -153,13 +156,17 @@ export function createHandler(routes: Route[], options: Options = {}) {
     validate('params', found.params, params);
     const query = validate('query', found.query, Object.fromEntries(url.searchParams));
     const body = validate('body', found.body, raw);
-    await checkRouteBudgets(request.method, found.path, {
-      ip,
-      userId: auth?.user.id,
-      deviceId: auth?.deviceId,
-    });
+    const who = { ip, userId: auth?.user.id, deviceId: auth?.deviceId, body };
+    await checkRouteBudgets(request.method, found.path, who);
 
-    const result = await found.handle({ request, params, query, body, set, auth, ip } as never);
+    let result: unknown;
+    try {
+      result = await found.handle({ request, params, query, body, set, auth, ip } as never);
+    } catch (error) {
+      if (error instanceof HttpError && FAILURE_STATUSES.has(error.status))
+        await recordFailure(request.method, found.path, who);
+      throw error;
+    }
     if (result instanceof Response) {
       const merged = new Response(result.body, result);
       for (const [k, v] of Object.entries(set.headers))

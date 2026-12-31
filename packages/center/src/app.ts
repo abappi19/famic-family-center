@@ -15,8 +15,10 @@ import {
   checkRate,
   checkRouteBudgets,
   clientIp,
+  FAILURE_STATUSES,
   GLOBAL_IP_LIMIT,
   MINUTE,
+  recordFailure,
 } from './services/rate-limit.service';
 import { announceFamilyChange } from './services/family-events.service';
 import { deviceRoutes } from './routes/devices';
@@ -71,7 +73,7 @@ export function createApp(runtime: CenterRuntime) {
         maxAge: 86_400,
       }),
     )
-    .onError(({ code, error, set, request }) => {
+    .onError(async ({ code, error, set, request, route, headers, server, body }) => {
       // A thrown `status(...)` arrives here with its status as the code; pass it through untouched.
       // Services throw the framework-free `HttpError`, which answers the same way.
       const thrown =
@@ -82,6 +84,11 @@ export function createApp(runtime: CenterRuntime) {
             : null;
       if (thrown) {
         set.status = thrown.status;
+        if (FAILURE_STATUSES.has(thrown.status) && route)
+          await recordFailure(request.method, route, {
+            ip: clientIp({ request, headers, server }),
+            body,
+          });
         if (thrown.status === 429) {
           const retryAfter = (thrown.body as { retryAfter?: number } | null)?.retryAfter;
           (set.headers ??= {})['retry-after'] = String(retryAfter ?? 60);
@@ -159,6 +166,7 @@ export function createApp(runtime: CenterRuntime) {
         ip: clientIp({ request, headers, server }),
         userId: user?.id,
         deviceId,
+        body: context.body,
       });
     })
     // A GET list answers a repeat with 304 when `If-None-Match` still matches; others pass through.

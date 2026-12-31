@@ -4,18 +4,18 @@ const windows = new Map<string, { count: number; resetAt: number }>();
 
 /**
  * One fixed window in this process's memory. ponytail: resets on restart and is not shared between
- * workers, which is fine for one API container and for per-request hints anywhere.
+ * workers, which is fine for one API container, tests, and the per-isolate first wall.
  */
-export function memoryHit(key: string, windowMs: number, now: number) {
+export function memoryHit(key: string, windowMs: number, now: number, by = 1) {
   const entry = windows.get(key);
   if (!entry || entry.resetAt <= now) {
-    const fresh = { count: 1, resetAt: now + windowMs };
+    const fresh = { count: by, resetAt: now + windowMs };
     windows.set(key, fresh);
     if (windows.size > 50_000) sweep(now);
-    return fresh;
+    return { ...fresh };
   }
-  entry.count += 1;
-  return entry;
+  entry.count += by;
+  return { ...entry };
 }
 
 function sweep(now: number) {
@@ -23,5 +23,5 @@ function sweep(now: number) {
 }
 
 export const memoryKv: KvDriver = {
-  hit: async (key, windowMs, now) => memoryHit(key, windowMs, now),
+  hit: async (hits, now) => hits.map(({ key, windowMs, by }) => memoryHit(key, windowMs, now, by)),
 };

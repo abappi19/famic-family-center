@@ -13,12 +13,14 @@ import { storageFiles } from '../drivers/files/storage-files.driver';
 import { registerDevice, signUp } from './api.fixture';
 import { verifies } from './center.fixture';
 
+const hit = async (now: number) =>
+  (await postgresKv.hit([{ key: 'k', windowMs: 1000, by: 1 }], now))[0];
+
 describe('drivers', () => {
   it('counts a postgres window and starts a new one when it ends', async () => {
-    expect((await postgresKv.hit('k', 1000, 0)).count).toBe(1);
-    expect((await postgresKv.hit('k', 1000, 500)).count).toBe(2);
-    const fresh = await postgresKv.hit('k', 1000, 1500);
-    expect(fresh).toEqual({ count: 1, resetAt: 2500 });
+    expect((await hit(0))!.count).toBe(1);
+    expect((await hit(500))!.count).toBe(2);
+    expect(await hit(1500)).toEqual({ count: 1, resetAt: 2500 });
   });
 
   it('signs with the center key and names the center after it', () => {

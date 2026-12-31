@@ -142,9 +142,12 @@ describe('hosted deploy steps', () => {
       'FAMIC_REALTIME_JWK',
       'FAMIC_SETUP_TOKEN',
       'NODE_ENV',
+      'TRUST_PROXY',
     ]);
     expect(first.FAMIC_PUBLIC_URL).toBe(c.centerUrl);
     expect(first.NODE_ENV).toBe('production');
+    // A Supabase project sits behind Cloudflare, which sets the caller's address.
+    expect(first.TRUST_PROXY).toBe('cloudflare');
     expect(posts).toContain(
       `PATCH https://api.supabase.com/v1/projects/${REF}/config/auth {"disable_signup":true}`,
     );
