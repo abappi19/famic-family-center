@@ -28,6 +28,7 @@ import {
   transferOwnership,
   updateFamily,
 } from '@famic/center/services/family.service';
+import { endCenterAccess } from '@famic/center/services/member-access.service';
 import { createInvite, listInvites, revokeInvite } from '@famic/center/services/invite.service';
 import {
   acceptRelationship,
@@ -124,7 +125,9 @@ export const routes = [
       const event = self ? 'left' : was === 'pending' ? 'declined' : 'removed';
       // Withdrawing a request is not "left the family": nobody was told they were in.
       if (was && !(was === 'pending' && self))
-        waitUntil(announceMemberEvent(id, event, auth.user.id, userId));
+        await announceMemberEvent(id, event, auth.user.id, userId);
+      // After the notice, which needs the devices. A declined request never had access to end.
+      if (was === 'active') await endCenterAccess(userId);
       return { ok: true };
     },
   }),

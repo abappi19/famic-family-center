@@ -87,6 +87,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] `FAMIC_TURN_HOST` points a center at a TURN server that runs on another machine, such as one beside a Supabase project ([deploy guide](../apps/family-center/docs/deploy.md))
 - [x] `/ws` answers a ping with a pong, for the app's liveness check ([center notes](../packages/center/notes/center.md))
 - [x] Typing and "has this chat open" hints, passed to open sockets of family members and never stored ([center notes](../packages/center/notes/center.md))
+- [x] Removing a member, leaving, or deleting the family ends the member's sessions and devices on the center at once, so their phone drops to local mode ([center notes](../packages/center/notes/center.md))
 - [x] Push without Firebase: a device registers its push gateway and a sealed handle, and the center asks the gateway for a wake with no text; no Firebase key on the center ([center notes](../packages/center/notes/center.md#how-it-works))
 - [x] A wake push past 20 in 10 minutes from one sender goes out without the wake ([center notes](../packages/center/notes/center.md#rate-limits))
 - [x] GIF search and link previews through the center ([center notes](../packages/center/notes/center.md))

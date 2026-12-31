@@ -27,7 +27,7 @@ describe('birthdates', () => {
     await setBirthdate(a.token, yearsAgo(15), c.user.id);
     expect((await setBirthdate(c.token, yearsAgo(30))).status).toBe(403);
     await call('DELETE', `/families/${familyId}/members/${c.user.id}`, { token: c.token });
-    expect((await setBirthdate(c.token, yearsAgo(30))).status).toBe(403);
+    expect((await setBirthdate(c.token, yearsAgo(30))).status).toBe(401);
   });
 
   it('never moves an adult, or a child into a younger age group', async () => {

@@ -92,6 +92,11 @@ export const SESSION_CACHE_MS = 30_000;
 type Found = NonNullable<Awaited<ReturnType<typeof findSession>>>;
 const cache = new Map<string, { found: Found; at: number }>();
 
+/** Drops every copy this process holds for a person, so a revoked session stops reading at once. */
+export function forgetCachedSessions(userId: string) {
+  for (const [key, hit] of cache) if (hit.found.user.id === userId) cache.delete(key);
+}
+
 /** Reads the session, or reuses this process's copy when `cached` and it is fresh. */
 async function sessionFor(token: string, cached: boolean, now = Date.now()) {
   const key = hashToken(token);
