@@ -2,7 +2,7 @@ import { and, asc, count, eq, gt, inArray, type SQL } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import { envelopes } from '../db/schema';
-import { onEnvelopesStored } from './delivery.service';
+import { type Later, onEnvelopesStored } from './delivery.service';
 import { requireFamilyDevices } from './family-access.service';
 import { status } from '../utils/http-error.util';
 
@@ -74,8 +74,8 @@ async function dropOverflow(senderUserId: string, deviceIds: string[]) {
 
 /**
  * Only to devices of people the sender shares a family with, or the sender's own other devices.
- * `later` runs the waiting-cap cleanup after the response (an Edge Function's `waitUntil`), so the
- * sender doesn't wait for it.
+ * `later` carries what runs after the response (an Edge Function's `waitUntil`): the waiting-cap
+ * cleanup, the realtime sends and the push, so the sender doesn't wait for them.
  */
 export async function storeEnvelopes(
   sender: { userId: string; deviceId: string },
@@ -86,7 +86,7 @@ export async function storeEnvelopes(
     family,
     wake,
   }: { notify?: boolean; hint?: string; family?: boolean; wake?: boolean } = {},
-  later: (work: Promise<unknown>) => void = (work) => void work,
+  later: Later = (work) => void work,
 ) {
   const deviceIds = [...new Set(messages.map((message) => message.deviceId))];
   // One copy per device: repeats would only fill that device's waiting cap.
@@ -112,7 +112,11 @@ export async function storeEnvelopes(
       console.warn('Waiting cap failed', error instanceof Error ? error.message : ''),
     ),
   );
-  await onEnvelopesStored(stored, { senderUserId: sender.userId, notify, hint, family, wake });
+  await onEnvelopesStored(
+    stored,
+    { senderUserId: sender.userId, notify, hint, family, wake },
+    later,
+  );
   // The sender only needs to know which copies were stored, not its own ciphertext back.
   return stored.map(({ id, recipientDeviceId }) => ({ id, recipientDeviceId }));
 }

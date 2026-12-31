@@ -15,6 +15,10 @@ type StoredEnvelope = typeof envelopes.$inferSelect;
 
 type Message = object | ((deviceId: string) => object);
 
+/** Work that must outlive the response: an Edge Function's `waitUntil`; elsewhere just started. */
+export type Later = (work: Promise<unknown>) => void;
+const now: Later = (work) => void work;
+
 /** The same event with no `envelope` or `directory`, so the app fetches that item the old way. */
 function nudgeForm(message: object) {
   const { envelope: _e, directory: _d, ...nudge } = message as Record<string, unknown>;
@@ -26,7 +30,7 @@ function nudgeForm(message: object) {
  * is stored; a closed socket misses it and sees the gap on its next message. A device that no
  * longer exists (just removed) gets the message without a `seq`.
  */
-export async function publishTo(deviceIds: string[], message: Message) {
+export async function publishTo(deviceIds: string[], message: Message, later: Later = now) {
   if (!deviceIds.length) return;
   const seqs = new Map<string, number>();
   try {
@@ -40,14 +44,15 @@ export async function publishTo(deviceIds: string[], message: Message) {
     console.warn('Realtime seq failed', error instanceof Error ? error.message : '');
   }
   const { publish } = drivers();
-  for (const deviceId of deviceIds) {
+  const sends = deviceIds.map((deviceId) => {
     const body = typeof message === 'function' ? message(deviceId) : message;
     const stamped = { ...body, seq: seqs.get(deviceId) };
-    publish.publish(
+    return publish.publish(
       deviceTopic(deviceId),
       JSON.stringify(stamped).length > MAX_MESSAGE_CHARS ? nudgeForm(stamped) : stamped,
     );
-  }
+  });
+  later(Promise.all(sends));
 }
 
 /** A typing or viewing hint: no `seq`, since a lost one is harmless. */
@@ -66,22 +71,30 @@ export function publishHint(deviceIds: string[], message: object) {
  * `notify: false` for receipts, reactions, edits and status batches, which must not wake a phone
  * for a data push; a device in "hide content" mode goes by the batch's hint instead.
  */
-export async function onEnvelopesStored(stored: StoredEnvelope[], batch: PushBatch) {
+export async function onEnvelopesStored(
+  stored: StoredEnvelope[],
+  batch: PushBatch,
+  later: Later = now,
+) {
   const deviceIds = stored.map((row) => row.recipientDeviceId);
   const byDevice = new Map(stored.map((row) => [row.recipientDeviceId, row]));
-  await publishTo(deviceIds, (deviceId) => {
-    const row = byDevice.get(deviceId)!;
-    const envelope: LiveEnvelope = {
-      id: row.id,
-      senderUserId: row.senderUserId,
-      senderDeviceId: row.senderDeviceId,
-      ciphertext: row.ciphertext,
-      createdAt: row.createdAt.toISOString(),
-    };
-    return { type: 'envelopes', envelope };
-  });
+  await publishTo(
+    deviceIds,
+    (deviceId) => {
+      const row = byDevice.get(deviceId)!;
+      const envelope: LiveEnvelope = {
+        id: row.id,
+        senderUserId: row.senderUserId,
+        senderDeviceId: row.senderDeviceId,
+        ciphertext: row.ciphertext,
+        createdAt: row.createdAt.toISOString(),
+      };
+      return { type: 'envelopes', envelope };
+    },
+    later,
+  );
   // Not awaited: the sender's request should not wait on Google.
-  void push.notify(deviceIds, batch);
+  later(push.notify(deviceIds, batch));
 }
 
 type Closable = { close: (code?: number, reason?: string) => void };
