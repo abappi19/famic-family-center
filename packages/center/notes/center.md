@@ -13,6 +13,7 @@ centers), the web console,
       backup key, your own sharing policy
 - [x] Google sign-in: `POST /auth/google` creates the member from a Google ID token, and
       `PUT /me/google` links Google to a password account. Off until famic's client ID is set
+- [x] Prekey handouts that leave a device with 5 left, and again with none, publish `prekeys-low` to it (`LOW_PREKEYS` in `bundle.service.ts`)
 - [x] Devices: register, keys and prekeys, push token, name, details, and the user directory with
       key bundles and avatars
 - [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery, or when an

@@ -55,6 +55,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## Devices
 
 - [x] Register a device with its public keys and prekeys; replace the signed prekey ([center notes](../packages/center/notes/center.md))
+- [x] A device is sent `prekeys-low` when a handout leaves it with 5 one-time prekeys, and again at 0, so it uploads more before running dry ([center notes](../packages/center/notes/center.md))
 - [x] Rename a device, store its details, and set its push token ([center notes](../packages/center/notes/center.md))
 - [x] A directory of members with key bundles and avatars ([center notes](../packages/center/notes/center.md))
 - [x] `GET /v1/directory`: the family list, the active family's members and its devices in one request ([center notes](../packages/center/notes/center.md#speed-on-supabase))

@@ -2,6 +2,13 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import { devices, oneTimePrekeys } from '../db/schema';
+import { publishTo } from './delivery.service';
+
+/**
+ * A device is told to upload more one-time prekeys when a handout leaves it with this many: once
+ * on the way down (6 to this), and again when the last one goes, in case the first was missed.
+ */
+export const LOW_PREKEYS = 5;
 
 /**
  * One prekey bundle per device, each taking one one-time prekey. The delete and the read are one
@@ -20,7 +27,9 @@ export async function takeBundles(
     .from(devices)
     .where(and(...filters));
 
-  return Promise.all(
+  const low: string[] = [];
+  let pending: Promise<unknown> | undefined;
+  const bundles = await Promise.all(
     rows.map(async (device) => {
       const [key] = await db
         .delete(oneTimePrekeys)
@@ -32,6 +41,14 @@ export async function takeBundles(
           ),
         )
         .returning({ keyId: oneTimePrekeys.keyId, publicKey: oneTimePrekeys.publicKey });
+
+      if (key) {
+        const [{ left }] = await db
+          .select({ left: sql<number>`count(*)::int` })
+          .from(oneTimePrekeys)
+          .where(eq(oneTimePrekeys.deviceId, device.id));
+        if (left === LOW_PREKEYS || left === 0) low.push(device.id);
+      }
 
       return {
         deviceId: device.id,
@@ -47,4 +64,8 @@ export async function takeBundles(
       };
     }),
   );
+  // Awaited, not left running: an Edge Function may stop once it has answered.
+  await publishTo(low, { type: 'prekeys-low' }, (work) => void (pending = work));
+  await pending;
+  return bundles;
 }
