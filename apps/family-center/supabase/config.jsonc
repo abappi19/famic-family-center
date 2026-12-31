@@ -196,7 +196,7 @@
     // JWT issuer URL. If not set, defaults to auth.external_url.
     // "jwt_issuer": "",
     // Path to JWT signing key. DO NOT commit your signing keys file to git.
-    // Local only: the center's realtime key (made by `cli local-keys`, kept out of git).
+    // Local only: the center's realtime key (made by `dev.ts local-keys`, kept out of git).
     "signing_keys_path": "./.local-signing-keys.json",
     // If disabled, the refresh token will never expire.
     "enable_refresh_token_rotation": true,

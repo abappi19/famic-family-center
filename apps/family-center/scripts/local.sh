@@ -22,7 +22,7 @@ urls() {
 case "${1:-}" in
   up)
     # The stack reads auth.signing_keys_path at start, so the file must exist first.
-    node ../../packages/ffc-cli/src/cli.ts local-keys
+    node ../../packages/ffc-cli/src/dev.ts local-keys
     supabase status >/dev/null 2>&1 || supabase start
     if ! { [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; }; then
       bun build.ts

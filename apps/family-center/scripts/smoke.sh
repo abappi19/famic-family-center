@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test for the family-center functions over HTTP, run against `ffc deploy --local`.
+# Smoke test for the family-center functions over HTTP, run against `bun run dev deploy --local`.
 # Usage: scripts/smoke.sh [base URL]. Needs curl, jq and bun (bun makes the signed device keys).
 set -uo pipefail
 

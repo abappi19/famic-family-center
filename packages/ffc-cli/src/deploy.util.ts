@@ -15,7 +15,9 @@ export async function publicIpDomain(): Promise<string> {
   const res = await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(5000) });
   const ip = (await res.text()).trim();
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip))
-    throw new Error("Cannot find this server's public IP address. Pass --domain.");
+    throw new Error(
+      "Cannot find this server's public IP address. Type the domain in the questions.",
+    );
   return `${ip}.sslip.io`;
 }
 
@@ -31,11 +33,10 @@ const plain: Ui = {
   },
 };
 
-/** One `ffc deploy` (or `local-keys`), from checked options; the wizard passes its own `ui`. */
+/** One deploy (or `local-keys`), from checked options; the wizard passes its own `ui`. */
 export async function deploy(o: Options, here: string, ui = plain) {
   if (o.command === 'deploy' && !o.name) {
-    if (!process.stdin.isTTY)
-      throw new Error('Pass --name "<family name>": the center is named after the family.');
+    if (!process.stdin.isTTY) throw new Error('--name is required when there is no terminal.');
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     try {
       o.name = checkName(await rl.question('Family name (the center takes it too): '));

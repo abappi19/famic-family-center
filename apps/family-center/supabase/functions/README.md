@@ -46,7 +46,7 @@ the services, so a function never copies it.
    ```
 
 2. Add `"<name>": { "verify_jwt": false, "entrypoint": "./functions/<name>/bundle.js" }` to
-   `functions` in `../config.jsonc`. `build.ts` and `ffc deploy` find the function by its folder.
+   `functions` in `../config.jsonc`. `build.ts` and `ffc` find the function by its folder.
 3. Run `bun run build` in `apps/family-center`. `supabase functions serve` picks up the new bundle
    on the next request.
 
