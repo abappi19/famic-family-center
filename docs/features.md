@@ -43,11 +43,13 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 ## Accounts
 
-- [x] Sign up, sign in and sign out with a username and password ([center notes](../packages/center/notes/center.md))
+- [x] Members join with Google only: sign-up and login with a username and password answer 403 `google-only` ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] Sign in with Google: the member is found by the Google account, never by email ([center notes](../packages/center/notes/center.md#google-sign-in))
-- [x] Link Google to a password account (no unlink) ([center notes](../packages/center/notes/center.md#google-sign-in))
-- [x] Change the password, set or clear the phone number, set or remove the avatar, edit the profile ([center notes](../packages/center/notes/center.md))
-- [x] Export your data; delete the account with the password, or a fresh Google token for a Google member ([center notes](../packages/center/notes/center.md#google-sign-in))
+- [x] Link Google to an account that has none (no unlink) ([center notes](../packages/center/notes/center.md#google-sign-in))
+- [x] Set or remove the avatar, edit the profile ([center notes](../packages/center/notes/center.md))
+- [x] Export your data; delete the account with a fresh Google token ([center notes](../packages/center/notes/center.md#google-sign-in))
+- [x] `GET /me` says where you stand with a family (`membership`: pending, accepted, rejected, removed, left, family_deleted or none); an ended session answers 401 with that reason as its code ([center notes](../packages/center/notes/center.md#why-access-ended))
+- [x] An invite lookup reads valid, `invite-used` or `invite-expired` ([center notes](../packages/center/notes/center.md#why-access-ended))
 - [x] A backup key per account, stored for the phone's encrypted backup ([center notes](../packages/center/notes/center.md))
 - [x] Accept the terms: the policy version an account agreed to ([center notes](../packages/center/notes/center.md))
 - [x] Last seen and presence ([center notes](../packages/center/notes/center.md))

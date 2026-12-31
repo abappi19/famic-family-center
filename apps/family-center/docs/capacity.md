@@ -26,7 +26,7 @@ The lite center (see [server.md](server.md#the-lite-center)) is the same code in
 | The same container under the load above, with 10 sign-ups                                   | about 210 MB at the peak, no OOM       |
 | The whole lite server in that container (systemd, Caddy, coturn, Postgres, center), at rest | about 75 MB                            |
 
-A password sign-in costs 64 MB of memory for a moment (scrypt), so several at once are the biggest spikes; Google sign-in has no such cost. The load test on the real 512 MB box is still to come.
+Google sign-in costs no extra memory. The load test on the real 512 MB box is still to come.
 
 ## What to use instead
 
