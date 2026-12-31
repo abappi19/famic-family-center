@@ -3,16 +3,17 @@ import { join } from 'node:path';
 
 import { confirm, intro, log, outro, select, spinner, text } from '@clack/prompts';
 
-import { checkName, type Options } from './args.util.ts';
+import { checkName, type Options, type Reach } from './args.util.ts';
 import { ffcHome } from './context.util.ts';
 import { deploy } from './deploy.util.ts';
-import { answer, check, fail, fromInstaller, tag } from './milestone.util.ts';
+import { answer, check, fail, fromInstaller, tag, wizardRun } from './milestone.util.ts';
 import { output } from './run.util.ts';
 import type { Step } from './steps.util.ts';
-import { prepareServer } from './wizard-server.util.ts';
+import { prepareDocker, prepareServer } from './wizard-server.util.ts';
+import { viaSsh } from './wizard-ssh.util.ts';
 import { prepareSupabase } from './wizard-supabase.util.ts';
 
-type Target = { server: true; domain: string } | { server: false; ref: string };
+type Target = { server: true; domain: string; reach: Reach } | { server: false; ref: string };
 
 const centerUrl = (t: Target) =>
   t.server ? `https://${t.domain}/functions/v1` : `https://${t.ref}.supabase.co/functions/v1`;
@@ -38,8 +39,10 @@ function savedTargets(): Target[] {
     : [];
   const env = join(home, 'server', '.env');
   if (existsSync(env)) {
-    const url = /^SUPABASE_PUBLIC_URL=https:\/\/(.+)$/m.exec(readFileSync(env, 'utf8'))?.[1];
-    if (url) found.push({ server: true, domain: url });
+    const stack = readFileSync(env, 'utf8');
+    const url = /^SUPABASE_PUBLIC_URL=https:\/\/(.+)$/m.exec(stack)?.[1];
+    const reach = (/^FAMIC_REACH=(\w+)$/m.exec(stack)?.[1] ?? 'caddy') as Reach;
+    if (url) found.push({ server: true, domain: url, reach });
   }
   return found;
 }
@@ -47,7 +50,9 @@ function savedTargets(): Target[] {
 async function runSteps(steps: Step[], lines: string[]) {
   for (const [i, step] of steps.entries()) {
     const s = spinner();
-    const title = `${tag(3)} ${i + 1}/${steps.length} ${step.title}`;
+    // The last step is the owner invite and its QR: the run's final milestone.
+    const n = i === steps.length - 1 ? 4 : 3;
+    const title = `${tag(n)} ${i + 1}/${steps.length} ${step.title}`;
     s.start(title);
     try {
       await step.run();
@@ -63,13 +68,14 @@ async function runSteps(steps: Step[], lines: string[]) {
 }
 
 /** `ffc` with no arguments: milestones 5 to 8 of install.sh, or 1 to 4 on their own. */
-export async function wizard(here: string) {
+export async function wizard(here: string, dry = false) {
   output.quiet = true;
+  wizardRun.dry = dry;
   if (!fromInstaller) intro('Famic family center');
   const saved = savedTargets();
   const names = await Promise.all(saved.map(centerName));
   const picked = answer(
-    await select<Target | 'supabase' | 'server'>({
+    await select<Target | 'supabase' | 'server' | 'ssh'>({
       message: `${tag(1)} Where should your family center run?`,
       options: [
         ...saved.map((t, i) => ({
@@ -77,17 +83,20 @@ export async function wizard(here: string) {
           label: `Update ${names[i] ? `"${names[i]}"` : 'the center'} at ${where(t)}`,
         })),
         { value: 'supabase', label: 'A Supabase project', hint: 'the free plan works' },
-        { value: 'server', label: 'My own server (VPS)', hint: 'Linux with Docker, this machine' },
+        { value: 'server', label: 'This machine', hint: 'self-hosted Supabase in Docker' },
+        { value: 'ssh', label: 'A VPS I can SSH into', hint: 'runs this same setup there' },
       ],
     }),
   );
 
+  if (picked === 'ssh') return viaSsh();
   let target: Target;
   if (picked === 'supabase') target = { server: false, ref: await prepareSupabase(process.env) };
-  else if (picked === 'server') target = { server: true, domain: await prepareServer() };
+  else if (picked === 'server') target = { server: true, ...(await prepareServer()) };
   else {
     target = picked;
-    if (!target.server) await prepareSupabase(process.env, target.ref);
+    if (target.server) await prepareDocker();
+    else await prepareSupabase(process.env, target.ref);
   }
 
   let existing: string | null = null;
@@ -119,16 +128,20 @@ export async function wizard(here: string) {
     local: false,
     server: target.server,
     domain: target.server ? target.domain : undefined,
+    reach: target.server ? target.reach : 'caddy',
     ref: target.server ? undefined : target.ref,
     name,
     uploads: 'on',
     cap: 25,
-    dry: false,
+    dry,
     yes: true,
   };
   const lines: string[] = [];
-  log.step(`${tag(3)} Deploy to ${where(target)}`);
+  log.step(
+    `${tag(3)} Deploy to ${where(target)}${dry ? ' (dry run: the steps it would run)' : ''}`,
+  );
   await deploy(o, here, { log: (m) => lines.push(m), run: (steps) => runSteps(steps, lines) });
+  if (dry) return outro(`${tag(4)} Dry run done. Nothing was changed.`);
   const keep =
     fromInstaller || target.server ? ` Keep ${ffcHome()} safe: it holds the center's keys.` : '';
   outro(`${tag(4)} ${existing ? 'Updated' : 'Done'}.${keep}`);

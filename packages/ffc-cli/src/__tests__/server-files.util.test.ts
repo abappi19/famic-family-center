@@ -58,6 +58,16 @@ describe('server files', () => {
     expect(composeOverride('a.b')).toContain('--from a.b --to api-gw:8000');
   });
 
+  it('puts a tunnel or Funnel in front instead of Caddy', () => {
+    const tunnel = composeOverride('family.example.com', 'tunnel');
+    expect(tunnel).toContain('run --url http://api-gw:8000');
+    expect(tunnel).toContain('TUNNEL_TOKEN: ${FAMIC_TUNNEL_TOKEN}');
+    expect(tunnel).not.toContain('caddy');
+    const funnel = composeOverride('m.example.ts.net', 'funnel');
+    expect(funnel).toContain('ports: ["127.0.0.1:8000:8000"]');
+    expect(funnel).not.toContain('caddy');
+  });
+
   it('takes --server with an optional --domain', () => {
     expect(
       parseOptions(['deploy', '--server', '--domain', 'fam.example.com', '--name', 'R']),

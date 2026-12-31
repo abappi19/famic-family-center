@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
 
-import { log, text } from '@clack/prompts';
+import { log, select } from '@clack/prompts';
 
-import { DOMAIN } from './args.util.ts';
-import { publicIpDomain } from './deploy.util.ts';
-import { answer, check, fail, tag } from './milestone.util.ts';
+import type { Reach } from './args.util.ts';
+import { ownsIp, publicIp } from './machine.util.ts';
+import { act, answer, check, fail, tag } from './milestone.util.ts';
+import { prepareCaddy } from './reach-caddy.util.ts';
+import { prepareFunnel } from './reach-funnel.util.ts';
+import { prepareTunnel } from './reach-tunnel.util.ts';
 import { DOCKER_INSTALL } from './server-steps.util.ts';
 
 const composeVersion = () => {
@@ -12,34 +15,71 @@ const composeVersion = () => {
   return r.status === 0 ? r.stdout.trim() : null;
 };
 
-/** Milestone 2 for your own server: Docker (installed on Linux if missing) and the domain. */
-export async function prepareServer(): Promise<string> {
+/** Docker with Compose, installed with Docker's own script on Linux when missing. */
+export async function prepareDocker() {
   if (!composeVersion()) {
     if (process.platform !== 'linux')
-      fail('This needs Docker with Compose. Install it, then run this again.');
+      fail(
+        'This needs Docker with Compose (or Podman with its Docker socket). Install it, then run the same line again.',
+      );
     // Not under a spinner: sudo may ask for a password.
-    log.step(`${tag(2)} Installing Docker (${DOCKER_INSTALL})`);
-    spawnSync('sh', ['-c', DOCKER_INSTALL], { stdio: 'inherit' });
+    act(2, 'Installing Docker', 'sh', ['-c', DOCKER_INSTALL]);
   }
   await check(2, 'Checking Docker', () => {
     const v = composeVersion();
     if (!v)
       throw new Error(
-        `Docker with Compose is missing. Run ${DOCKER_INSTALL}, then run this again.`,
+        `Docker with Compose is missing. Run ${DOCKER_INSTALL}, then run the same line again.`,
       );
     return `Docker Compose ${v} found`;
   });
-  const suggested = await publicIpDomain().catch(() => '');
-  const domain = answer(
-    await text({
-      message: `${tag(2)} Domain for the center (point it at this server, or keep the free sslip.io name)`,
-      placeholder: suggested || 'family.example.com',
-      defaultValue: suggested,
-      validate: (v) =>
-        DOMAIN.test((v || suggested).trim().toLowerCase())
-          ? undefined
-          : 'That is not a domain name.',
+}
+
+/** Milestone 6 for this machine: Docker, its address, and how phones reach the center. */
+export async function prepareServer(): Promise<{ domain: string; reach: Reach }> {
+  await prepareDocker();
+  let ip = null as string | null;
+  await check(2, 'Finding how the internet reaches this machine', async () => {
+    ip = await publicIp();
+    if (!ip)
+      throw new Error(
+        'This machine is offline. Connect it to the internet, then run the same line again.',
+      );
+    return ownsIp(ip) ? `Public IP ${ip}` : `Behind a router (the internet sees ${ip})`;
+  });
+  const direct = ownsIp(ip ?? '');
+  if (!direct)
+    log.warn(
+      `${tag(2)} This machine has no public IP, so phones reach it through a tunnel. While it sleeps or is off, your family can't send messages or sync.`,
+    );
+  const reach = answer(
+    await select<Reach>({
+      message: `${tag(2)} How phones reach it`,
+      initialValue: direct ? 'caddy' : 'funnel',
+      options: [
+        ...(direct
+          ? [
+              {
+                value: 'caddy' as const,
+                label: 'Its own address, with a free certificate',
+                hint: "Caddy and Let's Encrypt",
+              },
+            ]
+          : []),
+        {
+          value: 'tunnel',
+          label: 'Cloudflare Tunnel',
+          hint: 'a hostname on a domain in your Cloudflare account',
+        },
+        { value: 'funnel', label: 'Tailscale Funnel', hint: 'a free <machine>.ts.net address' },
+      ],
     }),
   );
-  return (domain || suggested).trim().toLowerCase();
+  const domain =
+    reach === 'caddy'
+      ? await prepareCaddy(ip ?? '')
+      : reach === 'tunnel'
+        ? await prepareTunnel()
+        : await prepareFunnel();
+  return { domain, reach };
 }

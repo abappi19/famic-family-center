@@ -1,5 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
+import type { Reach } from './args.util.ts';
+
 /** The supabase/supabase commit whose `docker/` folder the server runs; bump it to move Supabase on. */
 export const SUPABASE_DOCKER_REF = '8faa2c4c419810adb1bc8f8afe39e98903702b61';
 export const COMPOSE_PROJECT = 'famic-center';
@@ -63,14 +65,47 @@ export function realtimeJwks(privateJwk: string, jwtSecret: string): string {
   });
 }
 
-/**
- * Laid over Supabase's own compose file: realtime trusts the center's key, the functions get the
- * center's secrets, and Caddy (HTTPS for `domain`) is the only thing reachable from outside.
- */
-export function composeOverride(domain: string): string {
+/** The port the Kong gateway is published on for a tunnel or Funnel; only this machine reaches it. */
+export const GATEWAY_PORT = 8000;
+
+const front = (domain: string, reach: Reach) => {
+  if (reach === 'funnel')
+    return { gateway: `["127.0.0.1:${GATEWAY_PORT}:8000"]`, extra: '', volumes: '' };
+  if (reach === 'tunnel')
+    return {
+      gateway: '!reset []',
+      extra: `  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --url http://api-gw:8000
+    environment:
+      TUNNEL_TOKEN: \${FAMIC_TUNNEL_TOKEN}
+`,
+      volumes: '',
+    };
   const port = domain.split(':')[1];
   // A port in the domain is for trying it out locally, where 80 and 443 are often taken.
   const ports = port ? [`${port}:${port}`] : ['80:80', '443:443', '443:443/udp'];
+  return {
+    gateway: '!reset []',
+    extra: `  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${domain} --to api-gw:8000
+    ports: [${ports.map((p) => `"${p}"`).join(', ')}]
+    volumes: [caddy-data:/data]
+`,
+    volumes: 'volumes:\n  caddy-data:\n',
+  };
+};
+
+/**
+ * Laid over Supabase's own compose file: realtime trusts the center's key, the functions get the
+ * center's secrets, and the front door for `reach` is the only way in from outside: Caddy on 80 and
+ * 443, a cloudflared container, or the gateway on localhost for Tailscale Funnel.
+ */
+export function composeOverride(domain: string, reach: Reach = 'caddy'): string {
+  const f = front(domain, reach);
   return `# Written by ffc on every run; edits are lost.
 services:
   realtime:
@@ -79,16 +114,8 @@ services:
   functions:
     env_file: [famic.env]
   api-gw:
-    ports: !reset []
+    ports: ${f.gateway}
   supavisor:
     ports: !reset []
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    command: caddy reverse-proxy --from ${domain} --to api-gw:8000
-    ports: [${ports.map((p) => `"${p}"`).join(', ')}]
-    volumes: [caddy-data:/data]
-volumes:
-  caddy-data:
-`;
+${f.extra}${f.volumes}`;
 }

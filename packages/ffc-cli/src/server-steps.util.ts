@@ -28,6 +28,19 @@ import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { readEnvFile, readServiceAccount, resolveSecrets, writeEnvFile } from './state.util.ts';
 import { inviteStep, prepareSteps, type Step } from './steps.util.ts';
 
+const FRONT = {
+  caddy: ' and Caddy, which gets the certificate',
+  tunnel: ' and the Cloudflare Tunnel',
+  funnel: ', with the gateway on 127.0.0.1:8000 for Funnel',
+};
+
+const REACH_FIX = {
+  caddy: (d: string) => `Check that ${d} points at this server and ports 80 and 443 are open.`,
+  tunnel: (d: string) =>
+    `Check the tunnel: docker logs ${COMPOSE_PROJECT}-cloudflared-1, and that ${d} routes to it in Cloudflare.`,
+  funnel: () => 'Check Funnel with tailscale funnel status: it should proxy to 127.0.0.1:8000.',
+};
+
 export const DOCKER_INSTALL = 'curl -fsSL https://get.docker.com | sudo sh';
 
 /**
@@ -144,9 +157,12 @@ export function serverSteps(c: Context, log = console.log): Step[] {
           SITE_URL: url,
           FUNCTIONS_VERIFY_JWT: 'false',
           FAMIC_REALTIME_JWKS: realtimeJwks(values.FAMIC_REALTIME_JWK as string, jwtSecret),
+          FAMIC_REACH: c.reach,
+          // The wizard hands the tunnel's token over in the environment; a rerun keeps the saved one.
+          ...(c.env.FAMIC_TUNNEL_TOKEN ? { FAMIC_TUNNEL_TOKEN: c.env.FAMIC_TUNNEL_TOKEN } : {}),
         });
         writeFileSync(envFile, next, { mode: 0o600 });
-        writeFileSync(join(dir, OVERRIDE_FILE), composeOverride(c.domain as string));
+        writeFileSync(join(dir, OVERRIDE_FILE), composeOverride(c.domain as string, c.reach));
       },
     },
     {
@@ -165,7 +181,7 @@ export function serverSteps(c: Context, log = console.log): Step[] {
       },
     },
     {
-      title: 'Start the stack (the first start downloads the images, which takes a few minutes)',
+      title: `Start the stack${FRONT[c.reach]} (the first start downloads the images, which takes a few minutes)`,
       note: `$ docker compose -p ${COMPOSE_PROJECT} up -d --wait`,
       // A new setup token changes famic.env, so compose recreates the functions with it.
       run: async () => void (await compose(['up', '-d', '--wait', '--remove-orphans'])),
@@ -206,7 +222,7 @@ commit;`);
     { title: 'Check pg_cron has the famic jobs', run: async () => void (await psql(cronCheck)) },
     {
       title: 'Check realtime trusts the center key',
-      note: 'joins a device topic with a token the key signed, through Caddy',
+      note: 'joins a device topic with a token the key signed, through the public address',
       run: async () => {
         const anon = readEnvFile(envFile).ANON_KEY ?? '';
         const trusted = await realtimeTrustsKey(
@@ -217,11 +233,11 @@ commit;`);
         if (trusted !== true)
           throw new Error(
             trusted === null
-              ? `Realtime does not answer at ${c.apiUrl}. Check that ${c.domain} points at this server and ports 80 and 443 are open.`
+              ? `Realtime does not answer at ${c.apiUrl}. ${REACH_FIX[c.reach](c.domain as string)}`
               : 'Realtime refuses the center key. Check FAMIC_REALTIME_JWKS in the .env, then run this again.',
           );
       },
     },
-    inviteStep(c, () => values[SETUP_TOKEN] as string, log),
+    ...inviteStep(c, () => values[SETUP_TOKEN] as string, log),
   ];
 }

@@ -10,7 +10,8 @@ export async function main(args: string[]) {
   const here = dirname(fileURLToPath(import.meta.url));
   if (args.includes('--help') || args.includes('-h')) return void console.log(USAGE);
   try {
-    if (!args.length && process.stdin.isTTY) await wizard(here);
+    const dry = args.length === 1 && args[0] === '--dry-run';
+    if ((!args.length || dry) && process.stdin.isTTY) await wizard(here, dry);
     else await deploy(parseOptions(args), here);
   } catch (e) {
     console.error(`${(e as Error).message}\n${USAGE}`);

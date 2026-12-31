@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { log, password, select, text } from '@clack/prompts';
 
 import { accessToken } from './hosted-key.util.ts';
-import { answer, check, fail, tag } from './milestone.util.ts';
+import { act, answer, check, fail, tag, wizardRun } from './milestone.util.ts';
 import { exec } from './run.util.ts';
 
 const version = (bin: string, ...args: string[]) => {
@@ -33,18 +33,20 @@ async function installSupabase() {
 export async function prepareSupabase(env: NodeJS.ProcessEnv, known?: string): Promise<string> {
   await check(2, 'Checking the Supabase CLI', async () => {
     const v = version('supabase', '--version');
-    return v !== null
-      ? `Supabase CLI ${v} found`
-      : `Supabase CLI ${await installSupabase()} installed`;
+    if (v !== null) return `Supabase CLI ${v} found`;
+    if (wizardRun.dry) return 'Supabase CLI missing. Dry run, not installed';
+    return `Supabase CLI ${await installSupabase()} installed`;
   });
   if (accessToken()) log.success(`${tag(2)} Logged in to Supabase`);
-  else {
-    log.step(
-      `${tag(2)} Log in to Supabase: your browser opens; come back when it says you are done`,
-    );
-    if (spawnSync('supabase', ['login'], { stdio: 'inherit', env }).status !== 0)
-      fail('Logging in to Supabase failed. Run supabase login, then run this again.');
-  }
+  else if (
+    !act(
+      2,
+      'Log in to Supabase: your browser opens; come back when it says you are done',
+      'supabase',
+      ['login'],
+    )
+  )
+    fail('Logging in to Supabase failed. Run supabase login, then run the same line again.');
   const ref = known ?? (await askProject(env));
   if (env.SUPABASE_DB_PASSWORD)
     log.success(`${tag(2)} Database password from SUPABASE_DB_PASSWORD`);

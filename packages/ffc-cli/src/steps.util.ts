@@ -189,7 +189,7 @@ export function deploySteps(c: Context, log = console.log): Step[] {
     cmd: q('cron.sql'),
     run: query('cron.sql', cronCheck),
   });
-  add(inviteStep(c, () => values[SETUP_TOKEN] as string, log));
+  steps.push(...inviteStep(c, () => values[SETUP_TOKEN] as string, log));
   return steps;
 }
 
@@ -219,16 +219,24 @@ export function prepareSteps(c: Context, keyChanged = (_changed: boolean) => {})
   return steps;
 }
 
-/** The last step of every deploy: the owner invite, reserved with this run's setup token. */
-export function inviteStep(c: Context, setupToken: () => string, log = console.log): Step {
-  return {
-    title: `Reserve the owner invite for "${c.name}" with the setup token, and print its link and QR`,
-    note: `POST ${c.centerUrl}/admin/api/v1/families`,
-    run: async () => {
-      if (!(await waitForHealth(c.centerUrl)))
-        throw new Error(`${c.centerUrl}/health does not answer.`);
-      log(`\nCenter URL:   ${c.centerUrl}`);
-      await printOwnerInvite(await reserveOwnerInvite(c.centerUrl, setupToken(), c.name), log);
+/** The last steps of every deploy: the center answers at its public address, then the owner invite. */
+export function inviteStep(c: Context, setupToken: () => string, log = console.log): Step[] {
+  return [
+    {
+      title: `Check the center answers at ${c.centerUrl}`,
+      note: `GET ${c.centerUrl}/health`,
+      run: async () => {
+        if (!(await waitForHealth(c.centerUrl)))
+          throw new Error(`${c.centerUrl}/health does not answer.`);
+      },
     },
-  };
+    {
+      title: `Reserve the owner invite for "${c.name}" with the setup token, and print its link and QR`,
+      note: `POST ${c.centerUrl}/admin/api/v1/families`,
+      run: async () => {
+        log(`\nCenter URL:   ${c.centerUrl}`);
+        await printOwnerInvite(await reserveOwnerInvite(c.centerUrl, setupToken(), c.name), log);
+      },
+    },
+  ];
 }

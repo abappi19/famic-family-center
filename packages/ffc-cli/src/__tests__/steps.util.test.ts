@@ -68,6 +68,7 @@ function context(): Context {
     command: 'deploy',
     local: false,
     server: false,
+    reach: 'caddy',
     ref: REF,
     name: 'Rahman family',
     uploads: 'on',
