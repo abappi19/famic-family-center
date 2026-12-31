@@ -53,6 +53,7 @@ describe('lite reach', () => {
       const env = readFileSync(litePaths(join(home, 'lite')).env, 'utf8');
       expect(env).not.toContain('FAMIC_TURN_SECRET');
       expect(env).toContain(`FAMIC_REACH=${reach}`);
+      expect(env).toContain('FAMIC_UPLOADS=on\nFAMIC_UPLOAD_CAP=25');
       expect(env).toContain(`TRUST_PROXY=${reach === 'tunnel' ? 'cloudflare' : 'xff'}`);
     }
   });

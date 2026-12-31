@@ -141,6 +141,9 @@ export function liteSteps(c: Context, log = console.log): Step[] {
           // Caddy and Funnel set x-forwarded-for to the caller's address; Cloudflare sets its own header.
           TRUST_PROXY: trustProxy(c.reach === 'tunnel' ? 'tunnel' : 'local'),
           FAMIC_REACH: c.reach,
+          // The same upload choices a Supabase project keeps in its storage bucket.
+          FAMIC_UPLOADS: c.uploads,
+          FAMIC_UPLOAD_CAP: String(c.cap),
           // coturn runs only beside Caddy: a tunnel or Funnel carries no UDP, so calls stay direct-only.
           ...(c.reach === 'caddy' ? { [TURN_SECRET]: have[TURN_SECRET] || newToken() } : {}),
         };
