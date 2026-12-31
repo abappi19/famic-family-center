@@ -9,6 +9,11 @@ export type FilesDriver = {
   delete(path: string): Promise<void>;
   /** Top-level names whose file is older than `before` (epoch ms). */
   olderThan(before: number): Promise<string[]>;
+  /**
+   * Writes an upload straight from its body, so it never sits in memory whole. Resolves with the
+   * size written, or null (and keeps no file) once the body passes `max`.
+   */
+  putStream?(path: string, body: ReadableStream<Uint8Array>, max: number): Promise<number | null>;
   /** The file as a lazy Blob, so a download streams from disk instead of loading it whole. */
   open?(path: string): Promise<Blob | null>;
   /** A short-lived download link, for stores that serve files themselves; null to stream instead. */

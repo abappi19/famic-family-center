@@ -79,7 +79,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## Messages, live updates and push
 
 - [x] Encrypted envelopes: send, fetch, count and acknowledge. The center can't read them ([ARCHITECTURE](../ARCHITECTURE.md#what-a-family-center-is))
-- [x] Attachments encrypted by the sender, within the upload cap; downloads stream from disk on a server, and a cap on uploads in flight answers 503 past it ([center notes](../packages/center/notes/center.md))
+- [x] Attachments encrypted by the sender, within the upload cap; uploads are written to disk as they arrive and downloads stream from disk on a server, and a cap on uploads in flight answers 503 past it ([center notes](../packages/center/notes/center.md))
 - [x] A realtime token (valid for an hour) and channel; realtime only nudges a device to fetch ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
 - [x] `POST /envelopes/pull { ack }` acknowledges and returns the next page in one request, and `POST /envelopes` takes an `ack` list, so a delivered receipt carries the ack ([center notes](../packages/center/notes/center.md#speed-on-supabase))
 - [x] `GET /calls/ice-servers` gives a member the ICE servers for a call: Cloudflare's public STUN, plus a 12-hour TURN login when the center runs coturn ([center notes](../packages/center/notes/center.md))

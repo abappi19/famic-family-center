@@ -26,7 +26,10 @@ centers), the web console,
 - [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
       to an email), the owner handover, relationships, family devices, and a sync feed
 - [x] Attachments: encrypted uploads and downloads, within the center's upload cap. A files driver
-      with `open` (local files) streams a download from disk instead of reading it whole
+      with `open` (local files) streams a download from disk instead of reading it whole, and one
+      with `putStream` (local files) writes an upload to disk as it arrives, counting bytes against
+      the cap and dropping the file past it; an upload no longer peaks at about twice its size in
+      memory (52 MB measured: 111 MB growth before, 27 MB after). Supabase Storage still reads it whole
 - [x] `FAMIC_UPLOADS=off` turns attachments off and `FAMIC_UPLOAD_CAP=<MB>` lowers the upload cap (it can't raise the owner's setting); the lite install sets both from the wizard's answers
 - [x] `maxUploadsInFlight` (a runtime option, 2 on lite): past it an upload gets 503 with
       `retry-after: 5`, so a small server never holds more than that many in memory
