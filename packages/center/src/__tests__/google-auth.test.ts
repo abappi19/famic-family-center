@@ -62,14 +62,6 @@ describe('POST /auth/google', () => {
     expect(again.body.user.id).not.toBe(first.body.user.id);
   });
 
-  it('can’t log in with a password as a Google member', async () => {
-    const { body } = await google();
-    const login = await call('POST', '/auth/login', {
-      body: { username: body.user.username, password: '!' },
-    });
-    expect(login.status).toBe(401);
-  });
-
   it('records consent the way sign-up does', async () => {
     const { body } = await google({}, { adult: true, policyVersion: '2026-12' });
     expect(body.user).toMatchObject({ policyVersion: '2026-12', declaredMinor: false });
@@ -200,63 +192,13 @@ describe('invites locked to an email', () => {
   });
 });
 
-const link = (token: string, claims: Record<string, unknown>) =>
-  call('PUT', '/me/google', { token, body: { idToken: googleToken(claims) } });
-
-describe('PUT /me/google', () => {
-  it('links Google to a password account, which then signs in with Google', async () => {
-    const pw = await signUp('linker');
-    const linked = await link(pw.token, { sub: 'sub-linker', email: 'Linker@Example.com' });
-    expect(linked.status).toBe(200);
-    expect(linked.body.user).toMatchObject({
-      googleSub: 'sub-linker',
-      email: 'linker@example.com',
-    });
-    expect(linked.body.user.emailVerifiedAt).toBeTruthy();
-
-    const viaGoogle = await google({ sub: 'sub-linker', email: 'linker@example.com' });
-    expect(viaGoogle.body.user.id).toBe(pw.user.id);
-    // The password still works in this phase.
-    const login = await call('POST', '/auth/login', {
-      body: { username: pw.username, password: 'correct horse' },
-    });
-    expect(login.status).toBe(200);
-    // Linking the same account again is fine.
-    expect((await link(pw.token, { sub: 'sub-linker', email: 'linker@example.com' })).status).toBe(
-      200,
-    );
-  });
-
-  it('refuses a Google account another member holds, and a second Google account', async () => {
-    await google({ sub: 'sub-held', email: 'held@example.com' });
-    const pw = await signUp('thief');
-    const taken = await link(pw.token, { sub: 'sub-held', email: 'held@example.com' });
-    expect(taken.status).toBe(409);
-    expect(JSON.stringify(taken.body)).not.toContain('held@example.com');
-
-    await link(pw.token, { sub: 'sub-thief', email: 'thief@example.com' });
-    expect((await link(pw.token, { sub: 'sub-thief-2', email: 'thief2@example.com' })).status).toBe(
-      409,
-    );
-  });
-
-  it('refuses a bad token with 401 and is 5 a minute per user', async () => {
-    const pw = await signUp('linkrate');
-    expect((await link(pw.token, { aud: 'someone-else' })).status).toBe(401);
-    for (let i = 1; i < BUDGETS['google-link'].limit; i++) await link(pw.token, { aud: 'x' });
-    expect((await link(pw.token, {})).status).toBe(429);
-  });
-});
-
 const del = (token: string, body: Record<string, unknown>) =>
   call('DELETE', '/me', { token, body });
 
 describe('DELETE /me for a Google member', () => {
   it('deletes with a fresh Google token from the same account', async () => {
     const { body } = await google({ sub: 'sub-deleter', email: 'deleter@example.com' });
-    // No password to give.
-    expect((await del(body.token, { password: '!' })).status).toBe(403);
-    expect((await del(body.token, {})).status).toBe(403);
+    expect((await del(body.token, {})).status).toBe(400);
     const deleted = await del(body.token, {
       idToken: googleToken({ sub: 'sub-deleter', email: 'deleter@example.com' }),
     });
@@ -278,12 +220,5 @@ describe('DELETE /me for a Google member', () => {
     const other = googleToken({ sub: 'sub-not-keeper', email: 'other@example.com' });
     expect((await del(body.token, { idToken: other })).status).toBe(403);
     expect((await call('GET', '/me', { token: body.token })).status).toBe(200);
-  });
-
-  it('leaves password members on their password, and a token can’t stand in for it', async () => {
-    const pw = await signUp('pwdelete');
-    expect((await del(pw.token, { idToken: googleToken() })).status).toBe(403);
-    expect((await del(pw.token, { password: 'wrong' })).status).toBe(403);
-    expect((await del(pw.token, { password: 'correct horse' })).status).toBe(200);
   });
 });

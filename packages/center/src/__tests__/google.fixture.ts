@@ -1,10 +1,14 @@
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, vi } from 'vitest';
 
 // The app registers the default drivers (memory kv, env keys).
 // oxlint-disable-next-line import/no-unassigned-import
 import './app.fixture';
+import { call } from './api.fixture';
+import { db } from '../db/client';
+import { users } from '../db/schema';
 import { centerKeyFrom } from '../drivers/keys/env-keys.driver';
 import { GOOGLE_JWKS_URL } from '../services/google-token.service';
 import { clearJwksCache } from '../services/jwks.service';
@@ -16,6 +20,13 @@ export const CENTER_ID = centerKeyFrom(SEED).centerId;
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const KID = 'google-test-kid';
 const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+/** Deletes a member made by `signUp`, giving it a Google account first, as a Google member has. */
+export async function deleteMe(member: { token: string; user: Record<string, any> }) {
+  const sub = `sub-${member.user.id}`;
+  await db.update(users).set({ googleSub: sub }).where(eq(users.id, member.user.id));
+  return call('DELETE', '/me', { token: member.token, body: { idToken: googleToken({ sub }) } });
+}
 
 export const nonceFor = (centerId = CENTER_ID) =>
   `famic1.${centerId}.${randomBytes(16).toString('base64url')}`;

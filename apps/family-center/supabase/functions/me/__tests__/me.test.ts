@@ -36,14 +36,14 @@ vi.mock('@famic/center/services/profile.service', () => ({
   updateProfile: async (id: string, body: object) => ({ id, ...body }),
   acceptPolicy: async () => ({ id: 'u1' }),
 }));
-vi.mock('@famic/center/services/phone.service', () => ({
-  clearPhone: async () => {},
-  verifyPhone: async () => ({}),
+vi.mock('@famic/center/services/member-access.service', () => ({
+  membershipOf: async () => ({ status: 'none', familyId: null, at: null }),
 }));
-vi.mock('@famic/center/services/password-change.service', () => ({
-  changePassword: async () => {
-    throw status(403, { error: 'Wrong password' });
+vi.mock('@famic/center/services/account.service', () => ({
+  deleteOwnAccount: async () => {
+    throw status(403, { error: 'That’s not the Google account on this account' });
   },
+  exportAccount: async () => ({}),
 }));
 
 setDrivers({ kv: memoryKv });
@@ -96,6 +96,7 @@ describe('me', () => {
     expect(await res.json()).toEqual({
       user: signedIn.user,
       device: { id: 'd1', name: 'Phone', public: true },
+      membership: { status: 'none', familyId: null, at: null },
     });
   });
 
@@ -112,15 +113,8 @@ describe('me', () => {
   });
 
   it('passes a service error through', async () => {
-    const res = await call('PUT', '/me/password', {
-      json: { current: 'x', next: 'longenough', signOutOthers: false },
-    });
+    const res = await call('DELETE', '/me', { json: { idToken: 'a.b.c' } });
     expect(res.status).toBe(403);
-  });
-
-  it('clears the phone', async () => {
-    const res = await call('DELETE', '/me/phone');
-    expect(await res.json()).toEqual({ ok: true });
   });
 
   it('stores a multipart photo as sent, and 400s without one', async () => {

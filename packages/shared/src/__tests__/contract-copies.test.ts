@@ -39,8 +39,8 @@ const COPIES: Record<string, string> = {
   'shared/src/center/admin-api.type.ts': '5e9dcc1eb9d053ca',
   'shared/src/center/descriptor.type.ts': '0a2cf810987e4e42',
   'shared/src/center/calls.type.ts': 'b624f66290042e74',
-  'shared/src/center/directory.type.ts': 'b57716dffcff5be0',
-  'shared/src/center/realtime.type.ts': 'c32a66cacc8b4f45',
+  'shared/src/center/directory.type.ts': '6bbce18b780722c7',
+  'shared/src/center/realtime.type.ts': '9d41479a13ac901c',
   'shared/src/center/join-link.util.ts': '94fe5ecb0d0d5dda',
   'shared/src/center/reserved-name.util.ts': '0199807ea7f5357e',
 };

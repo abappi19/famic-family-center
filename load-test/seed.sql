@@ -3,8 +3,8 @@
 -- Remove them with cleanup.sql. Never run on a center people use.
 \set ON_ERROR_STOP 1
 begin;
-insert into users (username, full_name, password_hash)
-  select 'lt' || g, 'Load ' || g, 'x' from generate_series(1, :n) g;
+insert into users (username, full_name)
+  select 'lt' || g, 'Load ' || g from generate_series(1, :n) g;
 insert into families (name, created_by) select 'Load test', id from users where username = 'lt1';
 insert into family_members (family_id, user_id, role, status)
   select f.id, u.id, 'member', 'active' from users u, families f

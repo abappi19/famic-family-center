@@ -5,21 +5,16 @@ import { ValidationError } from 'elysia/error';
 import {
   acceptPolicyBody,
   backupKeyBody,
-  changePasswordBody,
   deleteAccountBody,
-  googleLinkBody,
-  phoneBody,
   updateProfileBody,
 } from '@famic/center/schemas/me.schema';
 import { deleteOwnAccount, exportAccount } from '@famic/center/services/account.service';
 import { removeAvatar, setAvatar } from '@famic/center/services/avatar.service';
 import { readBackupKey, storeBackupKey } from '@famic/center/services/backup-key.service';
+import { membershipOf } from '@famic/center/services/member-access.service';
 import { findDevice, toPublicDevice } from '@famic/center/services/device.service';
 import { requireDevice } from '@famic/center/services/own-device.service';
-import { changePassword } from '@famic/center/services/password-change.service';
-import { clearPhone, verifyPhone } from '@famic/center/services/phone.service';
 import { acceptPolicy, updateProfile } from '@famic/center/services/profile.service';
-import { linkGoogle } from '@famic/center/services/sign-in.service';
 import { toPublicUser } from '@famic/center/utils/public-user.util';
 
 import { route } from '../_shared/handler';
@@ -43,7 +38,11 @@ export const routes = [
     auth: true,
     handle: async ({ auth }) => {
       const device = auth.deviceId ? await findDevice(auth.deviceId) : null;
-      return { user: auth.user, device: device && toPublicDevice(device) };
+      return {
+        user: auth.user,
+        device: device && toPublicDevice(device),
+        membership: await membershipOf(auth.user.id),
+      };
     },
   }),
   route({
@@ -103,42 +102,6 @@ export const routes = [
     handle: ({ auth }) => {
       requireDevice(auth.deviceId);
       return exportAccount(auth.user.id);
-    },
-  }),
-  route({
-    method: 'PUT',
-    path: '/me/password',
-    auth: true,
-    body: changePasswordBody,
-    handle: async ({ auth, body }) => {
-      await changePassword(
-        { userId: auth.user.id, sessionId: auth.sessionId, deviceId: auth.deviceId },
-        body,
-      );
-      return { ok: true };
-    },
-  }),
-  route({
-    method: 'PUT',
-    path: '/me/google',
-    auth: true,
-    body: googleLinkBody,
-    handle: ({ auth, body }) => linkGoogle(auth.user.id, body.idToken),
-  }),
-  route({
-    method: 'PUT',
-    path: '/me/phone',
-    auth: true,
-    body: phoneBody,
-    handle: ({ auth, body }) => verifyPhone(auth.user.id, body.idToken),
-  }),
-  route({
-    method: 'DELETE',
-    path: '/me/phone',
-    auth: true,
-    handle: async ({ auth }) => {
-      await clearPhone(auth.user.id);
-      return { ok: true };
     },
   }),
   route({

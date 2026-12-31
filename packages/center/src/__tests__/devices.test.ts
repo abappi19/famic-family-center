@@ -6,7 +6,7 @@ import { generateSignedPrekey } from '@famic/crypto';
 import { db } from '../db/client';
 import { devices } from '../db/schema';
 import { MAX_DEVICES } from '../services/device-registration.service';
-import { call, deviceKeys, fakeKey, registerDevice, signUp } from './api.fixture';
+import { call, deviceKeys, fakeKey, newSession, registerDevice, signUp } from './api.fixture';
 
 describe('devices', () => {
   it('registers a device and attaches it to the session', async () => {
@@ -115,16 +115,15 @@ describe('devices', () => {
   });
 
   it('lets only one of two registrations at once take the last device slot', async () => {
-    const { username, user } = await signUp('race');
+    const member = await signUp('race');
+    const { user } = member;
     const { body } = deviceKeys();
     await db
       .insert(devices)
       .values(Array.from({ length: MAX_DEVICES - 1 }, () => ({ ...body, userId: user.id })));
-    const login = () =>
-      call('POST', '/auth/login', { body: { username, password: 'correct horse' } });
-    const [a, b] = await Promise.all([login(), login()]);
+    const tokens = await Promise.all([newSession(member), newSession(member)]);
     const results = await Promise.all(
-      [a, b].map((s) => call('POST', '/devices', { token: s.body.token, body: deviceKeys().body })),
+      tokens.map((token) => call('POST', '/devices', { token, body: deviceKeys().body })),
     );
     expect(results.map((r) => r.status).toSorted()).toEqual([200, 409]);
   });

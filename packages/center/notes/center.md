@@ -9,10 +9,9 @@ centers), the web console,
 [center-lite](../../../apps/center-lite/notes/README.md) (the one-process host).
 
 - [x] A signed descriptor at `/.well-known/famic-center` with the API and realtime addresses
-- [x] Accounts: sign up, sign in, sign out, password change, phone number, avatar, export, a
-      backup key, your own sharing policy
-- [x] Google sign-in: `POST /auth/google` creates the member from a Google ID token, and
-      `PUT /me/google` links Google to a password account. Off until famic's client ID is set
+- [x] Accounts: Google sign-in, sign out, avatar, export, a backup key, your own sharing policy
+- [x] Google sign-in: `POST /auth/google` creates the member from a Google ID token.
+      Off until famic's client ID is set
 - [x] Prekey handouts that leave a device with 5 left, and again with none, publish `prekeys-low` to it (`LOW_PREKEYS` in `bundle.service.ts`)
 - [x] Devices: register, keys and prekeys, push token, name, details, and the user directory with
       key bundles and avatars
@@ -162,7 +161,7 @@ work at another. A center refuses a nonce that names a different center and reme
 it accepts for 10 minutes, through the kv driver, so a token works once. The app asks Google for a
 fresh token on every call.
 
-The accepted client IDs are `GOOGLE_CLIENT_ID` in `firebase-token.service.ts`, famic's Web client
+The accepted client IDs are `GOOGLE_CLIENT_ID` in `google-token.service.ts`, famic's Web client
 in the `famic-app` project (`507300163467-70au93aqg160mvihnav2kvpqn5oul5bn.apps.googleusercontent.com`,
 public, not a secret). A fork with its own client sets `GOOGLE_CLIENT_IDS` (comma-separated)
 instead. `GOOGLE_CLIENT_IDS=,` (an empty list) turns Google sign-in off: it answers 403, and the
@@ -173,23 +172,40 @@ descriptor leaves out `googleClientIds`.
   from the token: its full name, the email, and a random username nobody sees or types. Making one
   follows the center's sign-up setting: on an invite-only center it needs a live invite, and an
   invite locked to an email counts only for that email.
-- `PUT /me/google { idToken }` links Google to the signed-in account and returns `{ user }`. 409
-  when another account here has that Google account or its email, without saying which. There's no
-  unlink.
 - `POST /families/:id/invites { email? }` locks the invite to that email (stored lowercase; the
   admin sees it in the invite list). The preview says only `emailLocked: true`. The Google account
   with that email joins at once, as an active member, with no approval. Any other account gets 403
   with `code: 'invite-email'` before the invite is used, so the invite stays live and the 403 doesn't
   count toward the invite lockouts.
 
-- `DELETE /me { password?, idToken? }` takes a fresh Google ID token, with the same checks, in
-  place of the password. A Google member has no password, so only the token deletes their account;
-  it must come from the Google account linked here. A bad token is a 403, not a 401, so the app
-  doesn't take it as a signed-out session. Password members can still use the password.
+- `DELETE /me { idToken }` takes a fresh Google ID token, with the same checks. It must come from
+  the Google account linked here. A bad token is a 403, not a 401, so the app doesn't take it as a
+  signed-out session.
+- `POST /auth/signup` and `POST /auth/login` answer 403 `{ error: 'Sign in with Google to join this
+  family', code: 'google-only' }` for any body. There is no password sign-in, no password change
+  and no phone verification.
 
 The center stores the `sub` and email only for members who use Google, and an invite's address
 until it's used, revoked or expired. `/me` and the export show your own email. Other members never
 see it. Deleting the account clears both.
+
+## Why access ended
+
+- `GET /me` returns `membership: { status, familyId, at }`. `status` is `pending` (a join request
+  waits), `accepted`, `rejected` (an admin declined the request; the person keeps their session),
+  `removed`, `left`, `family_deleted` or `none`. `at` is when the last four happened, else null.
+  The last four are read from `access_notices`, one row per person, only while they have no family;
+  joining again overwrites them. Purge deletes them after 30 days.
+- A session ended by leaving a family (removed by an admin, left, or the family deleted) answers
+  401 `{ error, code }` with `code` `removed`, `left` or `family_deleted`, found by the token's
+  hash in the notice. A rejected request ends no session.
+- The realtime `signed-out` message carries the same `reason` (`removed`, `left`, `family_deleted`)
+  and the socket closes with code 4401 and the reason as its text. A plain sign-out has no reason.
+- `GET /invites/:code` returns `{ status: 'valid', family: { id, name, memberCount }, inviter: {
+  fullName, avatar, avatarHash }, expiresAt }`, plus `emailLocked: true` for a locked invite and never
+  the address; otherwise 404 with `code`
+  `invite-used` or `invite-expired` (also for a code that never existed). A used invite stays in
+  `family_invites` with `used_at` until it expires.
 
 ## Rate limits
 
@@ -200,15 +216,13 @@ person's overall budget. Past one, the answer is `429` with `retryAfter` in the 
 `Retry-After` header, and a log line names the bucket and route but not the address or username.
 Each worker also keeps an in-memory copy of the wall, which sheds a flood before any query runs.
 
-A budget marked `lock` is a lockout. Only failed answers count toward it: a 401 (wrong password or
-setup token) or a 404 (an invite code nobody holds). Once it fills, the route refuses that address,
-username or the whole center until the window ends, even when the right password comes in. Sign-in
-locks a username after 5 failures in 15 minutes and after 20 in a day. Each address gets 20 failed
-sign-ins in 15 minutes, and the center as a whole gets 100 an hour, so a botnet spread over many
-addresses gains nothing. An address gets 10 invite misses an hour, and the center gets 100. Google
+A budget marked `lock` is a lockout. Only failed answers count toward it: a 401 (a wrong setup
+token or operator password) or a 404 (an invite code nobody holds). Once it fills, the route
+refuses that address or the whole center until the window ends. An address gets 10 invite misses an
+hour, and the center gets 100. Google
 sign-in is 20 a minute per address, and 20 bad tokens in 15 minutes lock the address. It has no
 per-account or center-wide lock: a Google token can't be guessed, and a center-wide lock would let
-anyone turn Google sign-in off for everyone. Linking Google is 5 a minute per user. The
+anyone turn Google sign-in off for everyone. The
 operator password locks after 5 failures in 15 minutes per address, 20 an hour center-wide and 50 a
 day. A wake push past 20 in 10 minutes from one sender is sent without the wake.
 

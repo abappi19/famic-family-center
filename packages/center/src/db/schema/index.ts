@@ -1,3 +1,4 @@
+export * from './access-notice.schema';
 export * from './attachment.schema';
 export * from './backup.schema';
 export * from './center.schema';

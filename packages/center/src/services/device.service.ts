@@ -2,7 +2,7 @@ import { verifyIdentityKey, verifySignedPrekey } from '@famic/crypto';
 import { and, eq, inArray, isNotNull, type SQL } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { devices, sessions, type Device } from '../db/schema';
+import { type AccessReason, devices, sessions, type Device } from '../db/schema';
 import { closeDeviceSockets } from './delivery.service';
 import { status } from '../utils/http-error.util';
 
@@ -50,7 +50,7 @@ export function requireValidKeys(keys: {
  * Every removal goes through here so none of them leaves a socket still listening. Browsers a
  * removed phone linked lose their socket too; their next request is refused (`companionProblem`).
  */
-export async function deleteDevices(where: SQL | undefined) {
+export async function deleteDevices(where: SQL | undefined, reason?: AccessReason) {
   const { removed, linked } = await db.transaction(async (tx) => {
     // Read before the delete, which nulls `parent_device_id`.
     const children = await tx
@@ -68,8 +68,8 @@ export async function deleteDevices(where: SQL | undefined) {
     const gone = await tx.delete(devices).where(where).returning({ id: devices.id });
     return { removed: gone, linked: children };
   });
-  for (const { id } of removed) closeDeviceSockets(id);
-  for (const { deviceId } of linked) closeDeviceSockets(deviceId!);
+  for (const { id } of removed) closeDeviceSockets(id, reason);
+  for (const { deviceId } of linked) closeDeviceSockets(deviceId!, reason);
   return removed.length;
 }
 

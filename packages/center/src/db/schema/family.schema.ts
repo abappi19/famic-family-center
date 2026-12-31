@@ -57,7 +57,7 @@ export const familyMembers = pgTable(
   ],
 );
 
-/** Single use: accepting deletes it. Expires after seven days, and an admin can revoke it. */
+/** Single use: accepting marks it used. Expires after seven days, and an admin can revoke it. */
 export const familyInvites = pgTable('family_invites', {
   code: varchar({ length: 16 }).primaryKey(),
   familyId: uuid('family_id')
@@ -67,6 +67,8 @@ export const familyInvites = pgTable('family_invites', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  /** Set when somebody accepts it; the row stays until it expires, so a reused link reads "used". */
+  usedAt: timestamp('used_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   /** Locked to this Google-verified email (lowercase): only that account can use it, and joins at once. */
   email: varchar({ length: 254 }),

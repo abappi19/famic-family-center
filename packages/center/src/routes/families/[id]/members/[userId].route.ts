@@ -1,7 +1,7 @@
 import { Elysia, status } from 'elysia';
 
 import { authMiddleware } from '../../../../middlewares/auth.middleware';
-import { endCenterAccess } from '../../../../services/member-access.service';
+import { endCenterAccess, recordAccessNotice } from '../../../../services/member-access.service';
 import { announceMemberEvent } from '../../../../services/family-events.service';
 import { requireMember } from '../../../../services/family-access.service';
 import { approveMember, removeMember, setRole } from '../../../../services/family.service';
@@ -38,6 +38,9 @@ export const memberRoute = new Elysia({ prefix: '/:userId' })
     if (was && !(was === 'pending' && userId === user.id))
       await announceMemberEvent(id, event, user.id, userId);
     // After the notice, which needs the devices. A declined request never had access to end.
-    if (was === 'active') await endCenterAccess(userId);
+    if (was === 'active')
+      await endCenterAccess(userId, userId === user.id ? 'left' : 'removed', id);
+    // A refusal is told to the requester, who can read it in `GET /me`.
+    if (was === 'pending' && userId !== user.id) await recordAccessNotice(userId, 'rejected', id);
     return { ok: true };
   });

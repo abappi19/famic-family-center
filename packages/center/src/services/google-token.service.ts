@@ -1,8 +1,15 @@
 import { env } from '../config/env.service';
 import { drivers } from '../drivers';
 import { status } from '../utils/http-error.util';
-import { GOOGLE_CLIENT_ID } from './firebase-token.service';
+
 import { jwksKey } from './jwks.service';
+
+/**
+ * famic's Web OAuth client ID, the `aud` of the app's Google ID tokens. Public, not a secret.
+ * `GOOGLE_CLIENT_IDS` replaces it for a fork with its own client.
+ */
+export const GOOGLE_CLIENT_ID =
+  '507300163467-70au93aqg160mvihnav2kvpqn5oul5bn.apps.googleusercontent.com';
 
 export const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 const ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);

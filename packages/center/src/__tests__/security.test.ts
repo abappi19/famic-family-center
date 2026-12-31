@@ -35,7 +35,7 @@ describe('CORS', () => {
 describe('request hardening', () => {
   it('rejects a body larger than the JSON cap', async () => {
     const body = 'x'.repeat(MAX_JSON_BODY + 1);
-    const res = await hit('/auth/signup', {
+    const res = await hit('/auth/google', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

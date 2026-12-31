@@ -8,6 +8,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { app } from './app.fixture';
 
 import { call, joinFamily, signUp } from './api.fixture';
+import { deleteMe, useFakeGoogle } from './google.fixture';
+
+useFakeGoogle();
 
 // Vitest runs on Node, where Bun.Image does not exist: the re-encode is stood in by a pass-through
 // that still fails on bytes that are not an image, like the real decoder.
@@ -114,9 +117,9 @@ describe('profile photo', () => {
   });
 
   it('deleting the account deletes the photo', async () => {
-    const { token } = await signUp('gone');
-    const hash = (await upload(token, JPEG(4))).body.user.avatarHash;
-    const deleted = await call('DELETE', '/me', { token, body: { password: 'correct horse' } });
+    const me = await signUp('gone');
+    const hash = (await upload(me.token, JPEG(4))).body.user.avatarHash;
+    const deleted = await deleteMe(me);
     expect(deleted.status).toBe(200);
     expect(existsSync(join(dir, 'avatars', `${hash}.webp`))).toBe(false);
   });

@@ -1,8 +1,6 @@
 import type { User } from '../db/schema';
 
-export type PublicUser = Omit<User, 'passwordHash'>;
+/** The user row holds nothing secret (no password), so it is what the app sees. */
+export type PublicUser = User;
 
-export function toPublicUser(user: User): PublicUser {
-  const { passwordHash: _passwordHash, ...rest } = user;
-  return rest;
-}
+export const toPublicUser = (user: User): PublicUser => user;

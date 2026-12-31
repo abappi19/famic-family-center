@@ -46,25 +46,6 @@ describe('postgres limiter', () => {
 const from = (n: number) => ({ ip: `10.67.${n >> 8}.${n & 255}` });
 
 describe('lockouts', () => {
-  it('locks a username out after its failures, with retry-after, even with the right password', async () => {
-    await call('POST', '/auth/signup', {
-      body: { username: 'guessed', fullName: 'G', password: 'correct horse' },
-    });
-    const { limit } = BUDGETS['login-fail-user'];
-    for (let i = 0; i < limit; i++) {
-      // A new address each time: the lock follows the account, not the guesser.
-      const wrong = await call('POST', '/auth/login', {
-        body: { username: 'Guessed', password: `wrong ${i}` },
-      });
-      expect(wrong.status).toBe(401);
-    }
-    const locked = await call('POST', '/auth/login', {
-      body: { username: 'guessed', password: 'correct horse' },
-    });
-    expect(locked.status).toBe(429);
-    expect(locked.body.retryAfter).toBeGreaterThan(60);
-  });
-
   it('locks an address out of invite guessing', async () => {
     const ip = '10.66.0.1';
     for (let i = 0; i < BUDGETS['invite-miss-ip'].limit; i++)

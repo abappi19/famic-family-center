@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { db } from '../db/client';
 import { backupKeys } from '../db/schema';
 import { call, fakeKey, registerDevice, signUp } from './api.fixture';
+import { deleteMe, useFakeGoogle } from './google.fixture';
+
+useFakeGoogle();
 
 async function phone(name = 'bk') {
   const me = await signUp(name);
@@ -57,10 +60,7 @@ describe('backup key', () => {
   it('is deleted with the account', async () => {
     const me = await phone();
     await call('PUT', '/me/backup-key', { token: me.token, body: { key: fakeKey() } });
-    const deleted = await call('DELETE', '/me', {
-      token: me.token,
-      body: { password: 'correct horse' },
-    });
+    const deleted = await deleteMe(me);
     expect(deleted.status).toBe(200);
     expect(await db.select().from(backupKeys).where(eq(backupKeys.userId, me.user.id))).toEqual([]);
   });
