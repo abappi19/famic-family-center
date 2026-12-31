@@ -44,8 +44,8 @@ Run this on your own laptop, not on a server, because the Supabase login opens a
 1. Run the install line above.
 2. At "Where should your family center run?" pick "A Supabase project".
 3. If the Supabase command line tool is missing, the setup installs it (with Homebrew on a Mac, with Bun elsewhere).
-4. If you aren't logged in, your browser opens. Log in to Supabase and come back to the terminal when the page says you're done. You don't need to make an access token by hand. If you already have one, you can set `SUPABASE_ACCESS_TOKEN` before the line and the login is skipped.
-5. Pick your project from the list. If it isn't listed, choose "Another project" and paste its ref, the 20 letters in the dashboard address `supabase.com/dashboard/project/<ref>`.
+4. If you aren't logged in, the setup prints the sign-up link (in case you skipped the steps above) and your browser opens. Log in to Supabase and come back to the terminal when the page says you're done. You don't need to make an access token by hand. If you already have one, you can set `SUPABASE_ACCESS_TOKEN` before the line and the login is skipped.
+5. Pick your project from the list. If you have none, it prints the create-project link with a reminder to pick a nearby region and keep the password. If it isn't listed, choose "Another project" and paste its ref, the 20 letters in the dashboard address `supabase.com/dashboard/project/<ref>`.
 6. The setup turns off "Allow public access" in the project's Realtime settings. If Supabase refuses that, it prints the dashboard link, you switch the setting off, and press Enter.
 7. Type the database password from before. It is hidden as you type. To skip the question, set `SUPABASE_DB_PASSWORD` first.
 8. Type your family's name. The center takes it too. It can't be "Famic".

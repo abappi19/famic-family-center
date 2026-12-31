@@ -38,15 +38,20 @@ export async function prepareSupabase(env: NodeJS.ProcessEnv, known?: string): P
     return `Supabase CLI ${await installSupabase()} installed`;
   });
   if (accessToken()) log.success(`${tag(2)} Logged in to Supabase`);
-  else if (
-    !act(
-      2,
-      'Log in to Supabase: your browser opens; come back when it says you are done',
-      'supabase',
-      ['login'],
+  else {
+    log.info(
+      `${tag(2)} No Supabase account yet? Sign up free at https://supabase.com/dashboard/sign-up, then continue here.`,
+    );
+    if (
+      !act(
+        2,
+        'Log in to Supabase: your browser opens; come back when it says you are done',
+        'supabase',
+        ['login'],
+      )
     )
-  )
-    fail('Logging in to Supabase failed. Run supabase login, then run the same line again.');
+      fail('Logging in to Supabase failed. Run supabase login, then run the same line again.');
+  }
   const ref = known ?? (await askProject(env));
   await turnOffRealtimePublicAccess(ref);
   if (env.SUPABASE_DB_PASSWORD)
@@ -93,6 +98,10 @@ async function askProject(env: NodeJS.ProcessEnv): Promise<string> {
     /* falls back to pasting the ref */
   }
   const PASTE = '';
+  if (!projects.length)
+    log.info(
+      `${tag(2)} No project yet? Create one at https://supabase.com/dashboard/new. Pick the region closest to your family, and save the database password you set: the next questions ask for it.`,
+    );
   const picked = projects.length
     ? answer(
         await select({
