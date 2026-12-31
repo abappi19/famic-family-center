@@ -3,7 +3,13 @@ export type RealtimeEndpoint =
   | { kind: 'ws'; url: string }
   | { kind: 'supabase'; url: string; anonKey: string };
 
-export type CenterCapability = 'push:gateway' | 'attachments' | 'gifs' | 'linkPreviews';
+export type CenterCapability =
+  | 'push:gateway'
+  | 'attachments'
+  | 'gifs'
+  | 'linkPreviews'
+  // The center runs a TURN server and `GET /calls/ice-servers` hands out logins for it.
+  | 'calls:turn';
 
 /** What `GET <api>/.well-known/famic-center` returns. `signature` is Ed25519 over `canonicalJson` of the rest. */
 export type CenterDescriptor = {

@@ -21,6 +21,10 @@ centers), the web console,
       to an email), the owner handover, relationships, family devices, and a sync feed
 - [x] Attachments: encrypted uploads and downloads, within the center's upload cap
 - [x] GIF search and link previews, both through the center
+- [x] Calls: `GET /calls/ice-servers` gives a signed-in member the ICE servers for a call. With
+      `FAMIC_TURN_SECRET` set (a server with Caddy, where `ffc` runs coturn beside the stack) it
+      adds a TURN login for `turn:<host>:3478` over UDP and TCP, valid 12 hours, and the descriptor
+      lists `calls:turn`. Without it, Google's public STUN server only. 10 a minute per device
 - [x] Sharing: policies, access, birthdates and link requests
 - [x] Push to the phones, through FCM directly or a gateway
 - [x] Admin API: setup, claim, operator session, settings, health, usage, audit, meta, the owner

@@ -1,4 +1,5 @@
 export * from './admin-api.type';
+export * from './calls.type';
 export * from './control-api.type';
 export * from './descriptor.type';
 export * from './directory.type';
