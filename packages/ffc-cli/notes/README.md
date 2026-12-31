@@ -23,10 +23,13 @@ note (the owner scans that link).
 - [x] `ffc deploy --server [--domain]`: Supabase's self-hosting compose setup in Docker with Caddy
       for HTTPS, the same functions and migrations, realtime trusting the center key
       (`API_JWT_JWKS`), checked with a test join
+- [x] "This machine" picks how phones reach it: Caddy with a public IP (ports and DNS checked),
+      Cloudflare Tunnel (a cloudflared container), or Tailscale Funnel; "A VPS I can SSH into" runs
+      the install line there over `ssh -t`; `ffc --dry-run` prints what it would change
 - [x] The installer (`curl -fsSL https://famic.axonpack.dev/install.sh | bash`) clones this repo
       at its latest release tag, installs Bun and the dependencies, and runs `ffc`, as one list of
       numbered milestones
-- [x] `scripts/release.sh <version>`: the tag, a GitHub release with `ffc.js`, and the Docker image
+- [x] `scripts/release.sh <version>`: the tag, a GitHub release with `ffc.js`, and the Docker image (`--no-image` until the GHCR token exists)
 - [ ] Planned: the hosted run end to end, with the owner invite made by the setup token
       (famic-experience plan, P1)
 

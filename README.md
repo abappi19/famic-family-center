@@ -13,11 +13,26 @@ curl -fsSL https://famic.axonpack.dev/install.sh | bash
 The installer checks git and curl, installs Bun if it's missing, downloads this repo at its latest release into `~/famic-center/src`, installs the dependencies, and then asks where the center should run:
 
 - **A Supabase project.** The free plan works. `ffc` installs the Supabase CLI if needed, logs you in, lists your projects and deploys the functions and migrations there. Guide: [apps/family-center/docs/deploy.md](apps/family-center/docs/deploy.md).
-- **Your own server.** Supabase's self-hosting setup runs in Docker on that machine, with Caddy for HTTPS. You don't need a domain: `ffc` offers a free `<ip>.sslip.io` name. Guide: [apps/family-center/docs/server.md](apps/family-center/docs/server.md).
+- **This machine.** Supabase's self-hosting setup runs in Docker here (Docker is installed on Linux if it's missing). Then you pick how phones reach it:
+  - **Its own address**, when the machine has a public IP. Caddy gets a Let's Encrypt certificate. You don't need a domain: `ffc` offers a free `<ip>.sslip.io` name. Ports 80 and 443 must be free.
+  - **Cloudflare Tunnel**, for a hostname on a domain in your Cloudflare account. `ffc` installs cloudflared, logs you in, creates the tunnel and its DNS record, and runs the tunnel in a container beside the stack.
+  - **Tailscale Funnel**, for a free `<machine>.ts.net` address. Tailscale must be logged in, with Funnel allowed for the machine.
+
+  Behind a router (no public IP) the tunnel and Funnel are the only choices, and the family can't send messages or sync while the machine sleeps. Guide: [apps/family-center/docs/server.md](apps/family-center/docs/server.md).
+
+- **A VPS you can SSH into.** `ffc` checks it can log in with your key, shows the server's system and CPUs, and runs the same install line there. Its questions come up in your terminal.
 
 It ends with the owner invite as a QR code and a link. Open it on your phone in Famic. Whoever uses it first becomes the family's owner.
 
 Each step shows as one numbered line. A command's output appears only when the step fails, together with the reason and what to do.
+
+To see the questions and checks without changing anything, add `--dry-run`:
+
+```
+curl -fsSL https://famic.axonpack.dev/install.sh | bash -s -- --dry-run
+```
+
+It prints the logins, tunnel and Funnel commands and the deploy steps it would run.
 
 ## Update
 
@@ -33,17 +48,7 @@ bun packages/ffc-cli/src/cli.ts                 # the questions
 bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
 ```
 
-Or with the Docker image, which carries Bun, the Supabase CLI, git, psql and the Docker CLI:
-
-```
-docker run -it --rm \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v "$HOME/famic-center:$HOME/famic-center" -e FFC_HOME="$HOME/famic-center" \
-  -e SUPABASE_ACCESS_TOKEN \
-  ghcr.io/abappi19/famic-family-center
-```
-
-The socket lets `deploy --server` start the stack on the host. The center's folder is mounted at the same path inside and out, because the host's Docker reads the compose files from it. A Supabase deploy needs a personal access token in `SUPABASE_ACCESS_TOKEN`, since `supabase login` can't save one in a container that is thrown away.
+A Docker image with Bun, the Supabase CLI, git, psql and the Docker CLI is coming soon.
 
 ## What's here
 
