@@ -12,7 +12,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] This machine can be reached by its own address with Caddy and Let's Encrypt (a free `<ip>.sslip.io` name works), a Cloudflare Tunnel, or a Tailscale Funnel ([server guide](../apps/family-center/docs/server.md))
 - [x] Updating is running the same line again; the center's keys stay, so every phone stays joined ([README](../README.md#update))
 - [x] Ends with the owner invite as a QR code and a link ([ffc notes](../packages/ffc-cli/notes/README.md))
-- [x] `ffc deploy` for scripts: `--project-ref`, `--server`, `--local`, `--domain`, `--reach caddy|tunnel|funnel`, `--api-url`, `--name`, `--uploads on|off`, `--upload-cap <1-49 MB>`, `--drizzle`, `--fcm-service-account`, `--dry-run`, `--yes` ([ffc](../packages/ffc-cli/README.md))
+- [x] `ffc deploy` for scripts: `--project-ref`, `--server`, `--local`, `--domain`, `--reach caddy|tunnel|funnel`, `--api-url`, `--name`, `--uploads on|off`, `--upload-cap <1-49 MB>`, `--drizzle`, `--dry-run`, `--yes` ([ffc](../packages/ffc-cli/README.md))
 - [x] `ffc local-keys` makes the local realtime signing key ([ffc notes](../packages/ffc-cli/notes/README.md))
 - [x] `--dry-run` prints the questions, checks and commands without changing anything ([README](../README.md#set-one-up))
 - [x] A local stack on the Mac with a smoke check and a realtime row-level security check ([local guide](../apps/family-center/docs/local.md))
@@ -22,7 +22,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## The descriptor
 
 - [x] A signed descriptor at `/.well-known/famic-center` (also `/famic-center`, for hosts that can't serve a dot path) with the center id, public key, API and realtime addresses ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
-- [x] Capabilities listed in it: `push:gateway`, `attachments`, `gifs`, `linkPreviews` ([center notes](../packages/center/notes/center.md#the-descriptor))
+- [x] Capabilities listed in it: `push:gateway`, `calls:turn`, `attachments`, `gifs`, `linkPreviews` ([center notes](../packages/center/notes/center.md#the-descriptor))
 - [x] Sign-up mode (`open` or `invite`), single or multi family, the minimum client version, the protocol range and the upload limit ([center notes](../packages/center/notes/center.md#the-descriptor))
 - [x] The Google client IDs it accepts, left out when Google sign-in is off ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] The Supabase region, which devices send as `x-region` so each function runs next to the database ([deploy guide](../apps/family-center/docs/deploy.md), [ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
@@ -68,11 +68,12 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] Encrypted envelopes: send, fetch, count and acknowledge. The center can't read them ([ARCHITECTURE](../ARCHITECTURE.md#what-a-family-center-is))
 - [x] Attachments encrypted by the sender, within the upload cap ([center notes](../packages/center/notes/center.md))
 - [x] A realtime token and channel; realtime only nudges a device to fetch ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
+- [x] `GET /calls/ice-servers` gives a member the ICE servers for a call: Cloudflare's public STUN, plus a 12-hour TURN login when the center runs coturn ([center notes](../packages/center/notes/center.md))
+- [x] `ffc deploy --server` runs coturn beside Caddy for calls, and the TURN ports are open ([ffc](../packages/ffc-cli/README.md))
 - [x] Typing and "has this chat open" hints, passed to open sockets of family members and never stored ([center notes](../packages/center/notes/center.md))
-- [x] Push through FCM directly, through a gateway, and to browsers; content-free text ([center notes](../packages/center/notes/center.md#how-it-works))
+- [x] Push without Firebase: a device registers its push gateway and a sealed handle, and the center asks the gateway for a wake with no text; no Firebase key on the center, and no push to browsers ([center notes](../packages/center/notes/center.md#how-it-works))
 - [x] A wake push past 20 in 10 minutes from one sender goes out without the wake ([center notes](../packages/center/notes/center.md#rate-limits))
 - [x] GIF search and link previews through the center ([center notes](../packages/center/notes/center.md))
-- [ ] Planned: direct FCM push on the Supabase host when the service account is set ([center notes](../packages/center/notes/center.md))
 
 ## Limits and lockouts
 
