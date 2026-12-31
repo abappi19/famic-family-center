@@ -24,7 +24,7 @@ The same routes serve every host. What changes per host is a driver: where files
 1. The owner's invite is a link: `https://famic.axonpack.dev/join?f=<code>&i=<invite>`. `f` is the center's API URL in base64url, `i` the invite (`joinUrl` in `packages/shared/src/center/join-link.util.ts`).
 2. The device reads `GET <api>/.well-known/famic-center`, the signed descriptor. It holds `endpoints.api` (HTTPS) and `endpoints.realtime` (`ws`, or `supabase` with its anon key). The signature is Ed25519 over the canonical JSON of the rest, with the center's own key. On a Supabase project it also holds `endpoints.region`, the region the database is in; devices send it as the `x-region` header so each function runs in that region instead of the one nearest the caller. It also lists `googleClientIds` when the center takes Google sign-in; the app uses Google there only when its own client ID is in the list.
 3. Realtime only nudges a device to fetch. The center signs a short-lived ES256 token for it.
-4. Push goes through FCM directly, or through a gateway the center registers with.
+4. Push never touches Firebase here. A device seals its FCM token at famic's push gateway and registers the gateway's URL and the sealed handle; the center posts the handle to `<gateway>/wake`, which sends a silent push with no text.
 
 ## Deploy targets
 
@@ -82,13 +82,14 @@ The center and the apps each keep their own copy of these files. Paths are the s
 | `packages/shared/src/center/admin-api.type.ts`                     | same                                                                 |
 | `packages/shared/src/center/descriptor.type.ts`                    | same                                                                 |
 | `packages/shared/src/center/directory.type.ts`                     | same                                                                 |
+| `packages/shared/src/center/push-gateway.type.ts`                  | same                                                                 |
 | `packages/shared/src/center/realtime.type.ts`                      | same                                                                 |
 | `packages/shared/src/center/join-link.util.ts`                     | same                                                                 |
 | `packages/shared/src/center/reserved-name.util.ts`                 | same                                                                 |
 
 `packages/shared/src/__tests__/contract-copies.test.ts`, the same file in both repos, pins a hash of each full copy and the values of the partial ones, so a change on one side fails the tests until the other side matches.
 
-`packages/shared/src/center/control-api.type.ts` and `gateway.type.ts` exist only here.
+`packages/shared/src/center/control-api.type.ts` exists only here.
 
 ## Versioning
 

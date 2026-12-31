@@ -9,8 +9,7 @@ import { setDrivers } from '@famic/center/drivers/index';
 import { envKeys } from '@famic/center/drivers/keys/env-keys.driver';
 import { postgresKv } from '@famic/center/drivers/kv/postgres-kv.driver';
 import { realtimePublish } from '@famic/center/drivers/publish/realtime-publish.driver';
-import { fcmPush } from '@famic/center/drivers/push/fcm-push.driver';
-import { gatewayPush } from '@famic/center/drivers/push/gateway-push.driver';
+import { wakePush } from '@famic/center/drivers/push/wake-push.driver';
 import type { CenterEndpoints } from '@famic/center/services/descriptor.service';
 
 import { createHandler, type Info, type Options, type Route } from './handler';
@@ -36,8 +35,6 @@ export const endpoints: CenterEndpoints = {
   region: env('FAMIC_FUNCTION_REGION'),
 };
 
-const fcmAccount = env('FCM_SERVICE_ACCOUNT');
-
 setDrivers({
   publish: realtimePublish,
   files: serviceKey
@@ -51,9 +48,7 @@ setDrivers({
   kv: postgresKv,
   image: passthroughImage,
   keys: envKeys,
-  // The user's own center pushes straight to FCM with the service account the deploy set;
-  // without one it keeps the gateway.
-  push: fcmAccount ? fcmPush(fcmAccount) : gatewayPush(envKeys),
+  push: wakePush(),
 });
 
 /** Work that must outlive the response, where Elysia's routes use `void`. */

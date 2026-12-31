@@ -44,10 +44,8 @@ describe('devices', () => {
   it('sets a push token and removing the device signs its session out', async () => {
     const { token } = await signUp('push');
     const device = await registerDevice(token);
-    const put = await call('PUT', `/devices/${device.id}/push-token`, {
-      token,
-      body: { pushToken: 'fcm-1' },
-    });
+    const push = { gateway: 'https://push.example.dev', handle: 'h-1' };
+    const put = await call('PUT', `/devices/${device.id}/push-token`, { token, body: { push } });
     expect(put.status).toBe(200);
     const listed = (await call('GET', '/devices', { token })).body.devices[0];
     expect(listed.hasPush).toBe(true);
@@ -61,7 +59,7 @@ describe('devices', () => {
       .select({ token: devices.pushToken, mode: devices.pushMode })
       .from(devices)
       .where(eq(devices.id, device.id));
-    expect(row).toEqual({ token: 'fcm-1', mode: 'hide' });
+    expect(row).toEqual({ token: 'https://push.example.dev#h-1', mode: 'hide' });
 
     expect((await call('DELETE', `/devices/${device.id}`, { token })).status).toBe(200);
     expect((await call('GET', '/me', { token })).status).toBe(401);

@@ -41,12 +41,6 @@ export const env = {
   get tenorKey() {
     return read('TENOR_API_KEY');
   },
-  get firebaseServiceAccountFile() {
-    return read('FIREBASE_SERVICE_ACCOUNT_FILE');
-  },
-  get firebaseServiceAccount() {
-    return read('FIREBASE_SERVICE_ACCOUNT');
-  },
   /** Comma-separated Google OAuth client IDs whose ID tokens sign in, replacing famic's own. */
   get googleClientIds() {
     return read('GOOGLE_CLIENT_IDS')

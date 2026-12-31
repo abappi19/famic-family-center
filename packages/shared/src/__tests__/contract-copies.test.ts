@@ -34,6 +34,7 @@ const COPIES: Record<string, string> = {
   'shared/src/summary.util.ts': 'b8051b19dcf19664',
   'shared/src/recurrence.util.ts': 'a5e50f76798e1999',
   'shared/src/repeat.util.ts': '785f70902c56e5f4',
+  'shared/src/center/push-gateway.type.ts': '7aee120ecbe19f90',
   'shared/src/relationship.util.ts': '9f59dc222bf3a36e',
   'shared/src/center/admin-api.type.ts': 'f0286b36c653d972',
   'shared/src/center/descriptor.type.ts': '6c97b0f367ec336a',

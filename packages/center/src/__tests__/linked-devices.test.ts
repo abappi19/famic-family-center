@@ -216,7 +216,7 @@ describe('linked devices', () => {
     const { id: browserId } = (await registerBrowser(browser)).body.device;
     await call('PUT', `/devices/${browserId}/push-token`, {
       token: browser,
-      body: { pushToken: 'web-token' },
+      body: { push: { gateway: 'https://push.example.dev', handle: 'web-handle' } },
     });
 
     expect((await call('POST', '/auth/logout', { token: phone.token })).status).toBe(200);
