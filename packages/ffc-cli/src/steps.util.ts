@@ -193,7 +193,7 @@ export function deploySteps(c: Context, log = console.log): Step[] {
   return steps;
 }
 
-/** Bundles the functions (from the repo; a built `ffc` ships them bundled) and stages the project. */
+/** Bundles the functions (in the repo; a release ships them bundled, without build.ts) and stages the project. */
 export function prepareSteps(c: Context, keyChanged = (_changed: boolean) => {}): Step[] {
   const steps: Step[] = [];
   if (existsSync(c.buildScript))

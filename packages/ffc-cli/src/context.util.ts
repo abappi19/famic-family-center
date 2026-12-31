@@ -6,7 +6,7 @@ import type { Options } from './args.util.ts';
 import { localEnv } from './run.util.ts';
 
 export type Context = Options & {
-  /** The `supabase` folder: the package's copy, or the repo's `apps/family-center/supabase`. */
+  /** The `supabase` folder: the release's copy next to `ffc.js`, or the repo's `apps/family-center/supabase`. */
   pkgRoot: string;
   projectDir: string;
   drizzleDir?: string;
@@ -25,11 +25,13 @@ export type Context = Options & {
   env: NodeJS.ProcessEnv;
 };
 
-/** The installer's folder (`install.sh` sets FFC_HOME): the checkout, the server, the keys. */
+/** The installer's folder (`install.sh` sets FFC_HOME): the releases, the server, the keys. */
 export const ffcHome = () => process.env.FFC_HOME ?? join(homedir(), 'famic-center');
 
 export function makeContext(o: Options, here: string, staged: string): Context {
   const pkgRoot = [
+    // A release: ffc.js with supabase/ and drizzle/ beside it.
+    join(here, 'supabase'),
     join(here, '..', 'supabase'),
     join(here, '..', '..', '..', 'apps', 'family-center', 'supabase'),
   ].find(existsSync);
@@ -53,13 +55,15 @@ export function makeContext(o: Options, here: string, staged: string): Context {
     pkgRoot,
     projectDir,
     drizzleDir,
-    // Every folder with an index.ts, as build.ts bundles them; `_shared` is not a function.
+    // Every function folder: index.ts in the repo, only bundle.js in a release; `_shared` is not one.
     functionNames: existsSync(functionsDir)
       ? readdirSync(functionsDir).filter(
-          (n) => !n.startsWith('_') && existsSync(join(functionsDir, n, 'index.ts')),
+          (n) =>
+            !n.startsWith('_') &&
+            ['index.ts', 'bundle.js'].some((f) => existsSync(join(functionsDir, n, f))),
         )
       : [],
-    // In the repo the bundles are built first; a published CLI ships them already built.
+    // In the repo the bundles are built first; a release ships them built and has no build.ts.
     buildScript: join(projectDir, 'build.ts'),
     apiUrl,
     centerUrl,

@@ -10,7 +10,7 @@ On a Linux or macOS machine:
 curl -fsSL https://famic.axonpack.dev/install.sh | bash
 ```
 
-The installer checks git and curl, installs Bun if it's missing, downloads this repo at its latest release into `~/famic-center/src`, installs the dependencies, and then asks where the center should run:
+The installer checks curl and tar, installs Bun if it's missing, downloads the latest release (`famic-family-center-<version>.tar.gz`, checked against its `.sha256`) into `~/famic-center/releases/<version>`, and then asks where the center should run:
 
 - **A Supabase project.** The free plan works. `ffc` installs the Supabase CLI if needed, logs you in, lists your projects and deploys the functions and migrations there. Guide: [apps/family-center/docs/deploy.md](apps/family-center/docs/deploy.md).
 - **This machine.** Supabase's self-hosting setup runs in Docker here (Docker is installed on Linux if it's missing). Then you pick how phones reach it:
@@ -36,11 +36,11 @@ It prints the logins, tunnel and Funnel commands and the deploy steps it would r
 
 ## Update
 
-Run the same line again where you set the center up. It moves `~/famic-center/src` to the newest release, finds the center and updates it. The center's keys stay the same, so every phone stays joined.
+Run the same line again where you set the center up. It downloads the newest release if there is one, points `~/famic-center/current` at it, finds the center and updates it. The center's keys stay the same, so every phone stays joined.
 
 ## Without the installer
 
-From a checkout:
+From an unpacked release: `bun ffc.js` (or `bun ffc.js --help` for the flags). From a checkout, for development:
 
 ```
 bun install
@@ -61,7 +61,7 @@ bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
 
 How the pieces fit, and the files the apps keep their own copy of: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-`bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything. CI runs the same on every pull request. `scripts/release.sh <version>` tags a release, and the release workflow runs the checks and publishes the GitHub release, with the install line as its notes.
+`bun run typecheck`, `bun run lint`, `bun run test` and `bun run format:check` check everything. CI runs the same on every pull request. `scripts/release.sh <version>` tags a release, and the release workflow runs the checks, builds the tarball with `scripts/pack.sh` and publishes the GitHub release with it.
 
 ## Licences
 

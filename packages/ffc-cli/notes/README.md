@@ -26,12 +26,12 @@ note (the owner scans that link).
 - [x] "This machine" picks how phones reach it: Caddy with a public IP (ports and DNS checked),
       Cloudflare Tunnel (a cloudflared container), or Tailscale Funnel; "A VPS I can SSH into" runs
       the install line there over `ssh -t`; `ffc --dry-run` prints what it would change
-- [x] The installer (`curl -fsSL https://famic.axonpack.dev/install.sh | bash`) clones this repo
-      at its latest release tag, installs Bun and the dependencies, and runs `ffc`, as one list of
-      numbered milestones
+- [x] The installer (`curl -fsSL https://famic.axonpack.dev/install.sh | bash`) installs Bun,
+      downloads the latest release tarball, checks its sha256 and runs `bun ffc.js` from it, as one
+      list of numbered milestones
 - [x] Releases: `scripts/release.sh <version>` bumps and pushes the tag, and the release workflow
-      runs the checks and creates the GitHub release with the install line as its notes; `--local`
-      does it from this machine instead. CI runs the checks on
+      runs the checks, builds the tarball (`scripts/pack.sh`) and creates the GitHub release with
+      it; `--local` does it from this machine instead. CI runs the checks on
       every pull request and push to main
 - [ ] Planned: the hosted run end to end, with the owner invite made by the setup token
       (famic-experience plan, P1)

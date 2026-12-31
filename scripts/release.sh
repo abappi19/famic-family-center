@@ -2,8 +2,8 @@
 # Starts a release:
 #   scripts/release.sh <version>           bump, tag v<version>, push; CI releases it
 #   scripts/release.sh <version> --local   the release from this machine
-# CI (.github/workflows/release.yml) runs the checks and creates the GitHub release, with the install
-# line as its notes. --local creates the same release here, as a fallback: it needs gh logged in.
+# CI (.github/workflows/release.yml) runs the checks, builds the tarball (scripts/pack.sh) and creates
+# the GitHub release with it. --local does the same here, as a fallback: it needs gh logged in.
 # Never both for one version.
 set -euo pipefail
 ver="${1:-}"
@@ -33,13 +33,18 @@ if [ "$local" = 0 ]; then
   exit 0
 fi
 
+bun install --frozen-lockfile
+bash scripts/pack.sh "$ver"
 git push -q origin HEAD
 # The release makes the tag on GitHub, so the release already exists when the tag's workflow starts,
 # and the workflow skips it.
-gh release create "v$ver" -R "$REPO" --target "$(git rev-parse HEAD)" \
+f="dist/famic-family-center-$ver.tar.gz"
+gh release create "v$ver" "$f" "$f.sha256" -R "$REPO" --target "$(git rev-parse HEAD)" \
   --title "v$ver" --notes "Set up or update a Famic family center:
 
 \`\`\`
 curl -fsSL https://famic.axonpack.dev/install.sh | bash
-\`\`\`"
+\`\`\`
+
+The installer downloads \`famic-family-center-$ver.tar.gz\`, checks it against the \`.sha256\` and runs \`bun ffc.js\` from it."
 echo "https://github.com/$REPO/releases/tag/v$ver"

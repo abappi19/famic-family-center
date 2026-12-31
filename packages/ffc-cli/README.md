@@ -10,7 +10,7 @@ On any Linux or macOS machine:
 curl -fsSL https://famic.axonpack.dev/install.sh | bash
 ```
 
-`install.sh` (served by famic.axonpack.dev) checks git and curl, installs Bun if it's missing, clones this repo at its latest release tag into `~/famic-center/src` (a rerun moves it to the newest tag), runs `bun install` there and starts `ffc`. Run the same line again to update a center.
+`install.sh` (served by famic.axonpack.dev) checks curl and tar, installs Bun if it's missing, downloads the latest release tarball, checks its sha256, unpacks it into `~/famic-center/releases/<version>` with a `current` link, and runs `bun ffc.js` there. Run the same line again to update a center: it downloads a newer release if there is one.
 
 With no arguments at a terminal, `ffc` asks where the center should run:
 
@@ -30,7 +30,7 @@ If a center already answers at that address, it says so, keeps its keys and upda
 
 Run by the installer, `ffc` keeps its state in `~/famic-center` (`FFC_HOME`): `.hosted-<ref>.env` for a Supabase project, `server/` for your own server. Run from a checkout without `FFC_HOME`, it keeps the Supabase state beside `apps/family-center`.
 
-From a checkout, run `bun install` at the root, then:
+From an unpacked release, run `bun ffc.js [<command> [options]]`. From a checkout, run `bun install` at the root, then:
 
 ```
 bun packages/ffc-cli/src/cli.ts [<command> [options]]

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 import { cancel, isCancel, log, spinner } from '@clack/prompts';
 
-// install.sh runs milestones 1 to FFC_STEP (tools, Bun, download, dependencies) and passes the
+// install.sh runs milestones 1 to FFC_STEP (tools, Bun, the download) and passes the
 // count on, so the wizard's numbers carry on from there.
 const offset = Number(process.env.FFC_STEP ?? 0);
 const total = Number(process.env.FFC_STEPS ?? offset + 4);

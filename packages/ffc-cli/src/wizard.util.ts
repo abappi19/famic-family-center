@@ -67,7 +67,7 @@ async function runSteps(steps: Step[], lines: string[]) {
   }
 }
 
-/** `ffc` with no arguments: milestones 5 to 8 of install.sh, or 1 to 4 on their own. */
+/** `ffc` with no arguments: milestones 4 to 7 of install.sh, or 1 to 4 on their own. */
 export async function wizard(here: string, dry = false) {
   output.quiet = true;
   wizardRun.dry = dry;

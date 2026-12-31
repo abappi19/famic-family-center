@@ -28,13 +28,25 @@ The same routes serve every host. What changes per host is a driver: where files
 
 ## Deploy targets
 
-`curl -fsSL https://famic.axonpack.dev/install.sh | bash` installs Bun, clones this repo at its latest `v*` tag into `~/famic-center/src` and starts `ffc`. `ffc` asks where the center runs:
+`curl -fsSL https://famic.axonpack.dev/install.sh | bash` installs Bun, downloads the latest release tarball into `~/famic-center/releases/<version>` (with `~/famic-center/current` pointing at it) and starts `ffc` from it. `ffc` asks where the center runs:
 
 - **A Supabase project.** It deploys the Edge Functions and migrations with the Supabase CLI.
 - **This machine.** Supabase's self-hosting stack in Docker, reached through Caddy with a Let's Encrypt certificate (public IP), a Cloudflare Tunnel or Tailscale Funnel.
 - **A VPS over SSH.** It runs the same install line on the server.
 
-Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks and publishes the GitHub release, with the install line as its notes. The install line is the only way to get the center; there is no package or image.
+Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks, builds `famic-family-center-<version>.tar.gz` and its `.sha256` with `scripts/pack.sh`, and publishes the GitHub release with them. The install line is the only way to get the center; there is no package or image.
+
+The tarball holds what `bun ffc.js` needs to deploy every target, with no checkout and no `bun install`:
+
+| Path                                  | What it is                                     |
+| ------------------------------------- | ---------------------------------------------- |
+| `ffc.js`                              | The CLI in one file (`bun build --target bun`) |
+| `supabase/config.jsonc`               | The Supabase project config                    |
+| `supabase/migrations/*.sql`           | The center's own migrations                    |
+| `supabase/functions/<name>/bundle.js` | The functions, bundled by `build.ts`           |
+| `drizzle/*.sql`                       | `@famic/center`'s generated migrations         |
+
+The SQL `ffc` runs after the migrations is inside `ffc.js`. `ffc` finds `supabase/` next to itself, and skips bundling because a release has no `build.ts`. From a checkout it bundles the functions first.
 
 ## Realtime key trust
 
