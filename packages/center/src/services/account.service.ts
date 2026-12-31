@@ -76,6 +76,9 @@ export async function deleteAccount(userId: string) {
         avatar: 0,
         phone: null,
         phoneVerifiedAt: null,
+        googleSub: null,
+        email: null,
+        emailVerifiedAt: null,
         // Not a valid hash, so nothing can ever sign in as this row.
         passwordHash: '!',
       })
@@ -108,6 +111,8 @@ export async function exportAccount(userId: string) {
       avatarHash: users.avatarHash,
       phone: users.phone,
       phoneVerifiedAt: users.phoneVerifiedAt,
+      email: users.email,
+      emailVerifiedAt: users.emailVerifiedAt,
       createdAt: users.createdAt,
     })
     .from(users)

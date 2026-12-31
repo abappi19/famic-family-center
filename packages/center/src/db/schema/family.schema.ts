@@ -68,6 +68,8 @@ export const familyInvites = pgTable('family_invites', {
     .references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Locked to this Google-verified email (lowercase): only that account can use it, and joins at once. */
+  email: varchar({ length: 254 }),
 });
 
 export type Family = typeof families.$inferSelect;

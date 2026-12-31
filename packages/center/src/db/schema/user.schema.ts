@@ -13,6 +13,14 @@ export const users = pgTable('users', {
   /** E.164, set only once Firebase proved the user received an SMS on it. Shown to the family. */
   phone: varchar({ length: 16 }).unique(),
   phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
+  /** The Google account's `sub`, for members who sign in with Google. How they are found again. */
+  googleSub: varchar('google_sub', { length: 255 }).unique(),
+  /**
+   * The Google account's verified email, lowercase. Shown only to its owner; matched only against
+   * an invite locked to it, never to find an account.
+   */
+  email: varchar({ length: 254 }).unique(),
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   /** What the person set themselves to, shown as a dot on their face. Null is available. */
   availability: varchar({ length: 8 }).$type<'busy' | 'away'>(),
   /** The privacy policy and terms version this person (or their parent) accepted. Null until then. */
