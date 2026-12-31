@@ -1,28 +1,43 @@
-import { lt, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 import { db } from '../../db/client';
 import { rateLimits } from '../../db/schema';
 import type { KvDriver } from '../drivers.type';
 
-/** Counters in the `rate_limits` table, so every worker of a center sees the same count. */
+/**
+ * Counters in the `rate_limits` table, so every worker of a center sees the same count. A batch is
+ * one upsert: atomic per row, and the keys go in sorted so two batches sharing keys lock them in
+ * the same order and can't deadlock. Ended windows are deleted by the cron cleanup
+ * (`famic_cleanup`).
+ */
 export const postgresKv: KvDriver = {
-  async hit(key, windowMs, now) {
-    const at = new Date(now);
+  async hit(hits, now) {
+    if (!hits.length) return [];
+    const at = new Date(now).toISOString();
+    const sorted = [...hits].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     // An ISO string, not a Date: a raw `sql` parameter skips the column's encoder.
-    const fresh = sql`${rateLimits.resetAt} <= ${at.toISOString()}::timestamptz`;
-    const [row] = await db
+    const ended = sql`${rateLimits.resetAt} <= ${at}::timestamptz`;
+    const rows = await db
       .insert(rateLimits)
-      .values({ key, count: 1, resetAt: new Date(now + windowMs) })
+      .values(
+        sorted.map(({ key, windowMs, by }) => ({
+          key,
+          count: by,
+          resetAt: new Date(now + windowMs),
+        })),
+      )
       .onConflictDoUpdate({
         target: rateLimits.key,
         set: {
-          count: sql`case when ${fresh} then 1 else ${rateLimits.count} + 1 end`,
-          resetAt: sql`case when ${fresh} then excluded.reset_at else ${rateLimits.resetAt} end`,
+          count: sql`case when ${ended} then excluded.count else ${rateLimits.count} + excluded.count end`,
+          resetAt: sql`case when ${ended} then excluded.reset_at else ${rateLimits.resetAt} end`,
         },
       })
       .returning();
-    // Now and then, forget windows that ended, so the table stays the size of current traffic.
-    if (Math.random() < 0.01) await db.delete(rateLimits).where(lt(rateLimits.resetAt, at));
-    return { count: row!.count, resetAt: row!.resetAt.getTime() };
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    return hits.map(({ key }) => {
+      const row = byKey.get(key)!;
+      return { count: row.count, resetAt: row.resetAt.getTime() };
+    });
   },
 };

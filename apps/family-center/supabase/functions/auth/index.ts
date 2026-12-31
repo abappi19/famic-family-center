@@ -1,5 +1,4 @@
 import { loginBody, signupBody } from '@famic/center/schemas/auth.schema';
-import { checkBudget } from '@famic/center/services/rate-limit.service';
 import { logIn, signOut, signUp } from '@famic/center/services/sign-in.service';
 
 import { route } from '../_shared/handler';
@@ -16,10 +15,7 @@ serve([
     method: 'POST',
     path: '/auth/login',
     body: loginBody,
-    handle: async ({ body }) => {
-      await checkBudget('login-user', body.username.toLowerCase());
-      return logIn(body.username, body.password);
-    },
+    handle: ({ body }) => logIn(body.username, body.password),
   }),
   route({
     method: 'POST',
