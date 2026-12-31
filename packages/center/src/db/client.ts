@@ -17,6 +17,8 @@ if (!url) {
 export const sql = postgres(url, {
   ssl: env.databaseSsl ? 'require' : false,
   prepare: false,
+  // postgres.js treats a present-but-undefined `max` as zero connections, so only pass a real one.
+  ...(env.databasePool && { max: env.databasePool }),
 });
 
 export const db = drizzle(sql, { schema });
