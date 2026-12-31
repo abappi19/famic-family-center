@@ -151,7 +151,9 @@ export function createHandler(routes: Route[], options: Options = {}) {
       }
     }
     const auth = found.auth
-      ? await authenticate(bearerToken(request.headers.get('authorization')))
+      ? await authenticate(bearerToken(request.headers.get('authorization')), {
+          cached: request.method === 'GET',
+        })
       : undefined;
     validate('params', found.params, params);
     const query = validate('query', found.query, Object.fromEntries(url.searchParams));
