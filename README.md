@@ -4,6 +4,8 @@ A family center is the small server a family's Famic apps talk to. It holds the 
 
 ## Set one up
 
+New to this, or no Supabase account yet? Follow [the step-by-step setup guide](docs/setup.md).
+
 On a Linux or macOS machine:
 
 ```

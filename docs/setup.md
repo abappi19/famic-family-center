@@ -1,0 +1,126 @@
+# Set up a family center
+
+This guide takes you from nothing to a working family center. You don't need to know Supabase or servers. You need a Linux or macOS computer with a terminal, and about 20 minutes.
+
+A family center is the small server your family's Famic apps talk to. One setup command builds it. The same command updates it later.
+
+## Pick where it runs
+
+| Option                                       | Cost                                               | Needs                                                                         | Good for                                        |
+| -------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------- |
+| A Supabase project                           | Free plan; no server to keep                       | A Supabase account. Your own computer only for the setup and updates          | Most families. Start here.                      |
+| A computer at home (Cloudflare or Tailscale) | Free (Cloudflare needs a domain, about $10 a year) | A machine that stays on, Docker, 2 GB of memory                               | You want the data at home                       |
+| A VPS                                        | About $5 to $12 a month                            | A server with 2 GB of memory (512 MB does not work) and SSH access with a key | You want your own server and calls through TURN |
+
+A computer at home must stay on. While it sleeps or is off, nobody in the family can send messages or sync.
+
+If you're unsure, pick the Supabase project.
+
+## Before any option
+
+Open a terminal on a Linux or macOS computer. Windows is not supported directly.
+
+Then you will run this one line:
+
+```
+curl -fsSL https://famic.axonpack.dev/install.sh | bash
+```
+
+It checks curl and tar, installs Bun if it's missing, downloads the latest release and checks it, and then asks where the center should run. Each step shows as one numbered line. If a step fails, it prints the reason and what to do. Run the same line again after you fix it. Steps that finished are skipped.
+
+To see what it would change before it changes anything, run `curl -fsSL https://famic.axonpack.dev/install.sh | bash -s -- --dry-run`.
+
+## Option 1: a Supabase project
+
+### Make the project
+
+1. Go to [supabase.com](https://supabase.com) and sign up. The free plan is enough.
+2. Create a new project. Pick the region closest to your family.
+3. Choose a database password and save it somewhere safe. You will type it during setup. If you lose it, reset it in Project Settings, Database.
+4. Wait until the project says it is ready.
+5. In the project's dashboard, open Realtime, then Settings, and turn "Allow public access" off. The setup does not change this for you.
+
+### Run the setup
+
+Run this on your own laptop, not on a server, because the Supabase login opens a browser.
+
+1. Run the install line above.
+2. At "Where should your family center run?" pick "A Supabase project".
+3. If the Supabase command line tool is missing, the setup installs it (with Homebrew on a Mac, with Bun elsewhere).
+4. If you aren't logged in, your browser opens. Log in to Supabase and come back to the terminal when the page says you're done. You don't need to make an access token by hand. If you already have one, you can set `SUPABASE_ACCESS_TOKEN` before the line and the login is skipped.
+5. Pick your project from the list. If it isn't listed, choose "Another project" and paste its ref, the 20 letters in the dashboard address `supabase.com/dashboard/project/<ref>`.
+6. Type the database password from before. It is hidden as you type. To skip the question, set `SUPABASE_DB_PASSWORD` first.
+7. Type your family's name. The center takes it too. It can't be "Famic".
+8. Wait for the steps to finish. This takes a few minutes.
+
+## Option 2: a computer at home
+
+You need Docker. On Linux the setup installs it if it's missing and adds your user to the `docker` group. On a Mac, install Docker Desktop first and start it.
+
+1. Run the install line on that computer.
+2. Pick "This machine". The setup checks Docker and works out whether the internet can reach the machine directly.
+3. Pick how phones reach it:
+   - **Cloudflare Tunnel.** You need a domain in a Cloudflare account. The setup installs cloudflared, opens a login in your browser, asks for the hostname you want (for example `family.example.com`), creates the tunnel and its DNS record, and runs it beside the center.
+   - **Tailscale Funnel.** You need Tailscale installed and logged in, with Funnel allowed for the machine. If it isn't allowed, the setup shows the Tailscale admin link to turn it on. You get a free `<machine>.ts.net` address.
+4. Type your family's name.
+5. Wait for the steps to finish. The first start downloads the images, which takes a few minutes.
+
+A machine with a public IP also gets "Its own address". That is the VPS option below.
+
+## Option 3: a VPS
+
+Rent a server with 2 GB of memory running Ubuntu or Debian. Make sure you can log in with an SSH key (`ssh user@address` works without a password). On the provider's firewall, open ports 80 and 443, plus TCP and UDP 3478 and UDP 49160-49200 if you want calls.
+
+You can run the setup in two ways.
+
+**From your own computer.** Run the install line there, pick "A VPS I can SSH into" and type `user@host`. It checks the login, shows the server's system and CPUs, and runs the same line on the server. The server's questions come up in your terminal.
+
+**On the server.** Log in over SSH and run the install line there. Pick "This machine".
+
+Then:
+
+1. Pick "Its own address, with a free certificate". The setup checks ports 80 and 443 are free.
+2. Type a domain that points at the server, or press Enter to take the suggested `<server ip>.sslip.io`. That name is free and needs no domain purchase. If you use your own domain, add an A record for it pointing at the server first, and wait a minute.
+3. Type your family's name.
+4. Wait for the steps to finish.
+
+## Join the family
+
+The last step prints the owner invite as a QR code and a link, like `https://famic.axonpack.dev/join?f=<code>&i=<invite>`.
+
+1. On your phone, scan the QR code or open the link. Install Famic if you haven't.
+2. Sign up. The first person to use this invite becomes the family's owner and an admin, so don't share it.
+3. Invite everyone else from inside the app.
+
+If the center already has a family, the setup says so and prints no invite.
+
+## Update it later
+
+Run the same install line again, on the computer you set it up from. It downloads a newer release if there is one, finds your center in the list ("Update ...") and updates it. The center's keys stay the same, so every phone stays joined.
+
+## Back up the center's folder
+
+The setup keeps the center's secrets in `~/famic-center` (set `FFC_HOME` to use another folder before you run the line). For a Supabase project they are in the file `.hosted-<ref>.env`. For a server they are in the `server` folder.
+
+Copy this folder somewhere safe. If you lose it, the center gets new keys and every member must join again. Don't share it, because it holds the center's keys.
+
+## If something goes wrong
+
+Fix the problem and run the install line again.
+
+| Message                                  | What to do                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------- |
+| `Missing: curl` or `tar`                 | Install them, for example `sudo apt-get install -y curl tar`.    |
+| `Bun's installer needs unzip.`           | `sudo apt-get install -y unzip`.                                 |
+| `Cannot read the latest release`         | Check the internet connection.                                   |
+| `Logging in to Supabase failed.`         | Run `supabase login`, then run the install line again.           |
+| `That is not a project ref.`             | Use the 20 lowercase letters from the dashboard address.         |
+| `Install the Supabase CLI: …`            | Install it (supabase.com/docs/guides/cli), then run again.       |
+| `Docker with Compose is missing.`        | On a Mac install Docker Desktop and start it, then run again.    |
+| `Port 443 is in use by …`                | Stop that program, or pick Cloudflare Tunnel or Funnel.          |
+| `<name> points at … not <ip>.`           | Add an A record for it with your server's IP, wait, run again.   |
+| `SSH can't log in to … with a key`       | Run `ssh-copy-id user@host`, then run again.                     |
+| `Realtime refuses the center key. …`     | See [server.md](../apps/family-center/docs/server.md).           |
+| `Reserving the owner invite failed: 401` | The functions run with an older setup token. Run the line again. |
+
+The full reference for each target is in [deploy.md](../apps/family-center/docs/deploy.md) (Supabase project) and [server.md](../apps/family-center/docs/server.md) (a machine you control).

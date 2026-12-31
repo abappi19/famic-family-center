@@ -7,6 +7,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 ## Setting one up
 
+- [x] A step-by-step setup guide for beginners, from no Supabase account or server to the owner invite ([setup.md](setup.md))
 - [x] One install line that installs Bun, downloads the latest release, checks its sha256 and runs `ffc` ([README](../README.md#set-one-up))
 - [x] Three targets: a Supabase project, this machine (Docker), or a VPS over SSH ([README](../README.md#set-one-up), [ffc](../packages/ffc-cli/README.md))
 - [x] This machine can be reached by its own address with Caddy and Let's Encrypt (a free `<ip>.sslip.io` name works), a Cloudflare Tunnel, or a Tailscale Funnel ([server guide](../apps/family-center/docs/server.md))
