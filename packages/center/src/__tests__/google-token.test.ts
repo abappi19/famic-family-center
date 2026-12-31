@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { GOOGLE_CLIENT_ID } from '../services/firebase-token.service';
 import { verifyGoogleToken } from '../services/google-token.service';
 import { CLIENT_ID, googleToken, nonceFor, useFakeGoogle } from './google.fixture';
 
@@ -50,9 +51,20 @@ describe('Google ID token check', () => {
     expect(await statusOf(verifyGoogleToken(`${head}.${body}.${forged}`))).toBe(401);
   });
 
-  it('is off with no client ID: 403', async () => {
+  it("accepts famic's own client ID when GOOGLE_CLIENT_IDS is unset", async () => {
     const saved = process.env.GOOGLE_CLIENT_IDS;
     delete process.env.GOOGLE_CLIENT_IDS;
+    try {
+      expect(await statusOf(verifyGoogleToken(googleToken({ aud: GOOGLE_CLIENT_ID })))).toBe(200);
+      expect(await statusOf(verifyGoogleToken(googleToken()))).toBe(401);
+    } finally {
+      process.env.GOOGLE_CLIENT_IDS = saved ?? CLIENT_ID;
+    }
+  });
+
+  it('is off with an empty client ID list: 403', async () => {
+    const saved = process.env.GOOGLE_CLIENT_IDS;
+    process.env.GOOGLE_CLIENT_IDS = ',';
     try {
       expect(await statusOf(verifyGoogleToken(googleToken()))).toBe(403);
     } finally {

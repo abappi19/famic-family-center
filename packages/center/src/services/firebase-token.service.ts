@@ -3,11 +3,11 @@ import { jwksKey } from './jwks.service';
 
 export const FIREBASE_PROJECT_ID = 'famic-app';
 /**
- * famic's Web OAuth client ID in that project, the `aud` of the app's Google ID tokens. Empty until
- * the client exists: with no ID, Google sign-in is off and the descriptor lists none.
- * `GOOGLE_CLIENT_IDS` replaces it for a fork with its own client.
+ * famic's Web OAuth client ID in that project, the `aud` of the app's Google ID tokens. Public, not
+ * a secret. `GOOGLE_CLIENT_IDS` replaces it for a fork with its own client.
  */
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID =
+  '507300163467-70au93aqg160mvihnav2kvpqn5oul5bn.apps.googleusercontent.com';
 const ISSUER = `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
 export const FIREBASE_JWKS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';

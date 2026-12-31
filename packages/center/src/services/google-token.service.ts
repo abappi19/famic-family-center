@@ -11,8 +11,8 @@ const SKEW_S = 60;
 /** A token older than this is refused, and a spent nonce is remembered this long. */
 const MAX_AGE_S = 600;
 
-/** The client IDs a token may be issued to; empty turns Google sign-in off. */
-export const googleClientIds = () => env.googleClientIds ?? [GOOGLE_CLIENT_ID].filter(Boolean);
+/** The client IDs a token may be issued to; an empty list (`GOOGLE_CLIENT_IDS=,`) turns Google sign-in off. */
+export const googleClientIds = () => env.googleClientIds ?? [GOOGLE_CLIENT_ID];
 
 export type GoogleIdentity = { sub: string; email: string; name: string };
 

@@ -61,8 +61,10 @@ it accepts for 10 minutes, through the kv driver, so a token works once. The app
 fresh token on every call.
 
 The accepted client IDs are `GOOGLE_CLIENT_ID` in `firebase-token.service.ts`, famic's Web client
-in the `famic-app` project. A fork with its own client sets `GOOGLE_CLIENT_IDS` (comma-separated)
-instead. With no ID, Google sign-in answers 403, and the descriptor leaves out `googleClientIds`.
+in the `famic-app` project (`507300163467-70au93aqg160mvihnav2kvpqn5oul5bn.apps.googleusercontent.com`,
+public, not a secret). A fork with its own client sets `GOOGLE_CLIENT_IDS` (comma-separated)
+instead. `GOOGLE_CLIENT_IDS=,` (an empty list) turns Google sign-in off: it answers 403, and the
+descriptor leaves out `googleClientIds`.
 
 - `POST /auth/google { idToken, invite?, adult?, policyVersion? }` returns `{ token, user }`. The
   member is found by the Google account's `sub`, never by email. With no member yet, one is made
