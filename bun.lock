@@ -9,6 +9,19 @@
         "oxlint": "1.80.0",
       },
     },
+    "apps/center-lite": {
+      "name": "@famic/center-lite",
+      "version": "0.1.0",
+      "dependencies": {
+        "@famic/center": "workspace:*",
+        "drizzle-orm": "^0.45.2",
+      },
+      "devDependencies": {
+        "@famic/tsconfig": "workspace:*",
+        "@types/bun": "^1.1.14",
+        "typescript": "~6.0.3",
+      },
+    },
     "apps/family-center": {
       "name": "@famic/family-center",
       "version": "1.0.0",
@@ -62,7 +75,7 @@
     },
     "packages/ffc-cli": {
       "name": "ffc-cli",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@clack/prompts": "^1.9.1",
         "qrcode": "^1.5.4",
@@ -166,6 +179,8 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
 
     "@famic/center": ["@famic/center@workspace:packages/center"],
+
+    "@famic/center-lite": ["@famic/center-lite@workspace:apps/center-lite"],
 
     "@famic/crypto": ["@famic/crypto@workspace:packages/crypto"],
 
