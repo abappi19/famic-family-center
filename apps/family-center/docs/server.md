@@ -79,22 +79,23 @@ What `ffc` does on a lite server:
 
 1. Installs `postgresql` with apt, and `caddy` and `coturn` too when Caddy is the way in.
 2. Adds a 512 MB swap file with `vm.swappiness=10` when the server has no swap, and asks whether to turn off snapd and the SSM agent, which free about 40 MB on a cloud image. Without a terminal, `--yes` turns them off.
-3. Makes the center's keys and a database password once and keeps them in `~/famic-center/lite/center.env`, readable only by you.
+3. Makes the center's keys and a database password once and keeps them in `~/famic-center/lite/center.env`, readable only by you. The same file holds how phones reach the center (`FAMIC_REACH`) and your upload choices (`FAMIC_UPLOADS` on or off, `FAMIC_UPLOAD_CAP` in MB). A rerun that picks another reach first turns off the old one: Caddy and coturn, the `famic-cloudflared` service, or the Funnel.
 4. Sets Postgres small (`shared_buffers=16MB`, 10 connections, localhost only) in `/etc/postgresql/<version>/main/conf.d/famic.conf`, and makes the `famic` role and database.
 5. Reads `lite.json` from the `lite-latest` release, downloads the program for this architecture and checks its sha256.
 6. With Caddy, writes `/etc/caddy/Caddyfile` (your domain, passed to `127.0.0.1:8787`) and `/etc/turnserver.conf` (the TURN secret, the public and private address it found). With a tunnel, writes the token and `famic-cloudflared.service`. Always writes the systemd units `famic-center.service` and `famic-center-backup.timer`.
 7. Points `~/famic-center/lite/current` at the release, restarts the center and waits up to 30 seconds for `/health`. The center runs the database migrations itself when it starts.
-8. Reserves the owner invite, as every target does.
+8. Checks that `wss://<domain>/ws` opens at the public address. If it doesn't, the error says where to look: the Caddy and firewall settings, `journalctl -u famic-cloudflared`, or `tailscale funnel status`.
+9. Reserves the owner invite, as every target does.
 
 Updating is running the install line again. When the version changes, `ffc` first dumps the database, then moves `current` to the new release and restarts. If the new release doesn't answer within 30 seconds, `current` goes back to the release that ran before, the center restarts on it, and `ffc` stops with the reason. It keeps the newest three releases. Migrations only ever add, so an older release still runs on the newer schema.
 
 Files on a lite server:
 
-| Path                             | What it is                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------- |
-| `~/famic-center/lite/center.env` | The keys, the database address and the TURN secret                         |
-| `~/famic-center/lite/releases/`  | The downloaded releases; `current` points at the running one               |
-| `~/famic-center/lite/data/`      | Attachments, until each recipient has them                                 |
-| `~/famic-center/lite/backups/`   | `pg_dump` files: nightly at about 03:30 and before an update, kept 14 days |
+| Path                             | What it is                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `~/famic-center/lite/center.env` | The keys, the database address, the reach, the upload limits and the TURN secret (Caddy only) |
+| `~/famic-center/lite/releases/`  | The downloaded releases; `current` points at the running one                                  |
+| `~/famic-center/lite/data/`      | Attachments, until each recipient has them                                                    |
+| `~/famic-center/lite/backups/`   | `pg_dump` files: nightly at about 03:30 and before an update, kept 14 days                    |
 
 Logs are in `journalctl -u famic-center`. The center restarts on its own if it stops, and systemd soft-caps it at 300 MB (`MemoryHigh`).

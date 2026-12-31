@@ -27,6 +27,7 @@ centers), the web console,
       to an email), the owner handover, relationships, family devices, and a sync feed
 - [x] Attachments: encrypted uploads and downloads, within the center's upload cap. A files driver
       with `open` (local files) streams a download from disk instead of reading it whole
+- [x] `FAMIC_UPLOADS=off` turns attachments off and `FAMIC_UPLOAD_CAP=<MB>` lowers the upload cap (it can't raise the owner's setting); the lite install sets both from the wizard's answers
 - [x] `maxUploadsInFlight` (a runtime option, 2 on lite): past it an upload gets 503 with
       `retry-after: 5`, so a small server never holds more than that many in memory
 - [x] GIF search and link previews, both through the center
@@ -179,12 +180,13 @@ day. A wake push past 20 in 10 minutes from one sender is sent without the wake.
 
 `TRUST_PROXY` says which header holds the caller's address. `ffc` sets it for each target:
 
-| Target                          | `TRUST_PROXY` | Address                                                                                                             |
-| ------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Supabase project                | `cloudflare`  | `cf-connecting-ip`, which Cloudflare overwrites on the way in                                                       |
-| This machine, Cloudflare Tunnel | `cloudflare`  | the same, set by Cloudflare before the tunnel                                                                       |
-| This machine, Caddy or Funnel   | `xff:2`       | second from the right in `x-forwarded-for`: Caddy or Funnel write the caller, the gateway appends their own address |
-| Local stack (`supabase start`)  | `xff`         | the last entry in `x-forwarded-for`, which Kong appends                                                             |
+| Target                               | `TRUST_PROXY` | Address                                                                                                             |
+| ------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Supabase project                     | `cloudflare`  | `cf-connecting-ip`, which Cloudflare overwrites on the way in                                                       |
+| This machine, Cloudflare Tunnel      | `cloudflare`  | the same, set by Cloudflare before the tunnel                                                                       |
+| This machine, Caddy or Funnel        | `xff:2`       | second from the right in `x-forwarded-for`: Caddy or Funnel write the caller, the gateway appends their own address |
+| Lite center, any way in but a tunnel | `xff`         | the last entry in `x-forwarded-for`, written by Caddy or Funnel, with no gateway behind them                        |
+| Local stack (`supabase start`)       | `xff`         | the last entry in `x-forwarded-for`, which Kong appends                                                             |
 
 Without it the center uses the socket's address. Behind a gateway that is the gateway itself, and
 every caller would then share one bucket. Entries further left in `x-forwarded-for` are whatever
