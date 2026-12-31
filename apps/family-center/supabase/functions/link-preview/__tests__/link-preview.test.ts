@@ -40,7 +40,7 @@ vi.mock('@famic/center/services/link-preview.service', () => ({
 }));
 
 setDrivers({ kv: memoryKv });
-await import('../index');
+routes = (await import('../routes')).routes;
 const handle = createHandler(routes);
 
 let ip = 0;

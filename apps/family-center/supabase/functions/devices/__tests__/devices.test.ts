@@ -39,7 +39,7 @@ vi.mock('@famic/center/services/device-registration.service', () => ({
 }));
 
 setDrivers({ kv: memoryKv });
-await import('../index');
+routes = (await import('../routes')).routes;
 const handle = createHandler(routes);
 
 const ID = '11111111-1111-4111-8111-111111111111';

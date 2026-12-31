@@ -76,6 +76,16 @@ export type Options = {
 
 export type Info = { remoteAddr?: { hostname?: string } };
 
+/**
+ * The route path of a request: without the gateway's `/functions/v1` prefix (it may or may not
+ * leave it on) and the router's `/api`, so `/functions/v1/api/families` and `/families` match the
+ * same route.
+ */
+export function routePath(url: URL) {
+  const path = url.pathname.replace(/^\/functions\/v1(?=\/)/, '').replace(/^\/api(?=\/)/, '');
+  return path.length > 1 ? path.replace(/\/$/, '') : path;
+}
+
 const compile = (path: string) =>
   new RegExp(`^${path.replace(/:(\w+)/g, (_, name) => `(?<${name}>[^/]+)`)}$`);
 
@@ -86,9 +96,7 @@ export function createHandler(routes: Route[], options: Options = {}) {
 
   return async (request: Request, info?: Info): Promise<Response> => {
     const url = new URL(request.url);
-    // The gateway may or may not leave its prefix on; the routes start at the function's name.
-    let path = url.pathname.replace(/^\/functions\/v1(?=\/)/, '');
-    if (path.length > 1) path = path.replace(/\/$/, '');
+    const path = routePath(url);
     const set: Set = { headers: {} };
     let response: Response;
     try {

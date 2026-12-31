@@ -29,7 +29,8 @@ const publicOrigin = new URL(api).origin;
 const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
 
 export const endpoints: CenterEndpoints = {
-  api,
+  // The router function, which serves every path (`api/index.ts`).
+  api: `${api}/api`,
   realtime: { kind: 'supabase', url: publicOrigin, anonKey: env('SUPABASE_ANON_KEY') ?? '' },
   // The project's region, set by the deploy CLI on a Supabase project.
   region: env('FAMIC_FUNCTION_REGION'),

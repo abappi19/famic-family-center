@@ -1,16 +1,6 @@
-import { iceServersFor } from '@famic/center/services/ice-servers.service';
-
-import { route } from '../_shared/handler';
+// The older function for this path, kept for apps that saved `<url>/functions/v1`. New apps call
+// `api`, which serves these routes too.
 import { serve } from '../_shared/runtime';
+import { routes } from './routes';
 
-serve([
-  route({
-    method: 'GET',
-    path: '/calls/ice-servers',
-    auth: true,
-    handle: ({ auth, set }) => {
-      set.headers['cache-control'] = 'no-store';
-      return iceServersFor(auth.user.id);
-    },
-  }),
-]);
+serve(routes);

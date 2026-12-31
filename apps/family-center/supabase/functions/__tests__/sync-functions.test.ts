@@ -74,7 +74,7 @@ setDrivers({ kv: memoryKv });
 
 for (const name of ['envelopes', 'attachments', 'v1', 'internal']) {
   current = name;
-  await import(`../${name}/index.ts`);
+  served[name] = (await import(`../${name}/routes.ts`)).routes;
 }
 const handlers = Object.fromEntries(
   Object.entries(served).map(([name, routes]) => [name, createHandler(routes)]),
