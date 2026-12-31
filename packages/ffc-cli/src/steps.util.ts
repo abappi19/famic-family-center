@@ -227,14 +227,15 @@ export function deploySteps(c: Context, log = console.log): Step[] {
       // After the Vault step: the cron job calls `api` now, not the `internal` function.
       title: `Delete the older one-path functions this release no longer ships (${RETIRED_FUNCTIONS.join(', ')}), if the project has them`,
       cmd: at(['functions', 'delete', '<name>']),
-      note: 'a function the project never had is skipped',
+      note: 'only the ones the project has, from `supabase functions list`',
       run: async () => {
+        // The delete command fails on a missing function, so ask what the project has first.
+        const listed = await sh({
+          args: ['functions', 'list', '-o', 'json', '--workdir', c.staged],
+        });
+        const have = new Set([...listed.matchAll(/"slug":\s*"([^"]+)"/g)].map((m) => m[1]));
         for (const name of RETIRED_FUNCTIONS)
-          try {
-            await sh(at(['functions', 'delete', name]));
-          } catch (e) {
-            if (!/not found|does not exist|404/i.test((e as Error).message)) throw e;
-          }
+          if (have.has(name)) await sh(at(['functions', 'delete', name]));
       },
     });
   add({
