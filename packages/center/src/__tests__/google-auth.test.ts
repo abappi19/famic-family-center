@@ -192,49 +192,6 @@ describe('invites locked to an email', () => {
   });
 });
 
-const link = (token: string, claims: Record<string, unknown>) =>
-  call('PUT', '/me/google', { token, body: { idToken: googleToken(claims) } });
-
-describe('PUT /me/google', () => {
-  it('links Google to an account with none, which then signs in with Google', async () => {
-    const pw = await signUp('linker');
-    const linked = await link(pw.token, { sub: 'sub-linker', email: 'Linker@Example.com' });
-    expect(linked.status).toBe(200);
-    expect(linked.body.user).toMatchObject({
-      googleSub: 'sub-linker',
-      email: 'linker@example.com',
-    });
-    expect(linked.body.user.emailVerifiedAt).toBeTruthy();
-
-    const viaGoogle = await google({ sub: 'sub-linker', email: 'linker@example.com' });
-    expect(viaGoogle.body.user.id).toBe(pw.user.id);
-    // Linking the same account again is fine.
-    expect((await link(pw.token, { sub: 'sub-linker', email: 'linker@example.com' })).status).toBe(
-      200,
-    );
-  });
-
-  it('refuses a Google account another member holds, and a second Google account', async () => {
-    await google({ sub: 'sub-held', email: 'held@example.com' });
-    const pw = await signUp('thief');
-    const taken = await link(pw.token, { sub: 'sub-held', email: 'held@example.com' });
-    expect(taken.status).toBe(409);
-    expect(JSON.stringify(taken.body)).not.toContain('held@example.com');
-
-    await link(pw.token, { sub: 'sub-thief', email: 'thief@example.com' });
-    expect((await link(pw.token, { sub: 'sub-thief-2', email: 'thief2@example.com' })).status).toBe(
-      409,
-    );
-  });
-
-  it('refuses a bad token with 401 and is 5 a minute per user', async () => {
-    const pw = await signUp('linkrate');
-    expect((await link(pw.token, { aud: 'someone-else' })).status).toBe(401);
-    for (let i = 1; i < BUDGETS['google-link'].limit; i++) await link(pw.token, { aud: 'x' });
-    expect((await link(pw.token, {})).status).toBe(429);
-  });
-});
-
 const del = (token: string, body: Record<string, unknown>) =>
   call('DELETE', '/me', { token, body });
 

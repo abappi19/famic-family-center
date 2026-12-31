@@ -9,8 +9,7 @@ import { avatarRoute } from './avatar.route';
 import { backupKeyRoute } from './backup-key.route';
 import { exportRoute } from './export.route';
 import { policyRoute } from './policy.route';
-import { linkGoogle } from '../../services/sign-in.service';
-import { deleteAccountBody, googleLinkBody, updateProfileBody } from '../../schemas/me.schema';
+import { deleteAccountBody, updateProfileBody } from '../../schemas/me.schema';
 
 export const meRoute = new Elysia({ prefix: '/me' })
   .use(authMiddleware)
@@ -34,8 +33,6 @@ export const meRoute = new Elysia({ prefix: '/me' })
     },
     { body: deleteAccountBody },
   )
-  /** Links Google to this account; a fresh Google ID token with this center's nonce. */
-  .put('/google', ({ user, body }) => linkGoogle(user.id, body.idToken), { body: googleLinkBody })
   .use(avatarRoute)
   .use(backupKeyRoute)
   .use(exportRoute)

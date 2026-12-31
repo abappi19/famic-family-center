@@ -38,7 +38,6 @@ export const BUDGETS = {
   // account or the center (a center-wide lock would let anyone turn Google sign-in off)
   'google-ip': { key: 'ip', limit: 20, windowMs: MINUTE },
   'google-fail-ip': { key: 'ip', limit: 20, windowMs: 15 * MINUTE, lock: true },
-  'google-link': { key: 'user', limit: 5, windowMs: MINUTE },
   'backup-key': { key: 'user', limit: 10, windowMs: MINUTE },
   'delete-me': { key: 'user', limit: 5, windowMs: MINUTE },
   // invites: a code nobody holds is a guess, so misses lock out per address and center-wide
@@ -88,7 +87,6 @@ export type BudgetName = keyof typeof BUDGETS;
 /** `METHOD route` (Elysia's pattern, no trailing slash) to the budgets it spends, in order. */
 export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
   'POST /auth/google': ['google-ip', 'google-fail-ip'],
-  'PUT /me/google': ['google-link'],
   'GET /me/backup-key': ['backup-key'],
   'PUT /me/backup-key': ['backup-key'],
   'DELETE /me': ['delete-me'],

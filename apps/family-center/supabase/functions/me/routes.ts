@@ -6,7 +6,6 @@ import {
   acceptPolicyBody,
   backupKeyBody,
   deleteAccountBody,
-  googleLinkBody,
   updateProfileBody,
 } from '@famic/center/schemas/me.schema';
 import { deleteOwnAccount, exportAccount } from '@famic/center/services/account.service';
@@ -16,7 +15,6 @@ import { membershipOf } from '@famic/center/services/member-access.service';
 import { findDevice, toPublicDevice } from '@famic/center/services/device.service';
 import { requireDevice } from '@famic/center/services/own-device.service';
 import { acceptPolicy, updateProfile } from '@famic/center/services/profile.service';
-import { linkGoogle } from '@famic/center/services/sign-in.service';
 import { toPublicUser } from '@famic/center/utils/public-user.util';
 
 import { route } from '../_shared/handler';
@@ -105,13 +103,6 @@ export const routes = [
       requireDevice(auth.deviceId);
       return exportAccount(auth.user.id);
     },
-  }),
-  route({
-    method: 'PUT',
-    path: '/me/google',
-    auth: true,
-    body: googleLinkBody,
-    handle: ({ auth, body }) => linkGoogle(auth.user.id, body.idToken),
   }),
   route({
     method: 'POST',

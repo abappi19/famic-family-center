@@ -45,7 +45,6 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 - [x] Members join with Google only: sign-up and login with a username and password answer 403 `google-only` ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] Sign in with Google: the member is found by the Google account, never by email ([center notes](../packages/center/notes/center.md#google-sign-in))
-- [x] Link Google to an account that has none (no unlink) ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] Set or remove the avatar, edit the profile ([center notes](../packages/center/notes/center.md))
 - [x] Export your data; delete the account with a fresh Google token ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] `GET /me` says where you stand with a family (`membership`: pending, accepted, rejected, removed, left, family_deleted or none); an ended session answers 401 with that reason as its code ([center notes](../packages/center/notes/center.md#why-access-ended))

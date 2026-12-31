@@ -10,8 +10,8 @@ centers), the web console,
 
 - [x] A signed descriptor at `/.well-known/famic-center` with the API and realtime addresses
 - [x] Accounts: Google sign-in, sign out, avatar, export, a backup key, your own sharing policy
-- [x] Google sign-in: `POST /auth/google` creates the member from a Google ID token, and
-      `PUT /me/google` links Google to an account that has none. Off until famic's client ID is set
+- [x] Google sign-in: `POST /auth/google` creates the member from a Google ID token.
+      Off until famic's client ID is set
 - [x] Devices: register, keys and prekeys, push token, name, details, and the user directory with
       key bundles and avatars
 - [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery, or when an
@@ -171,9 +171,6 @@ descriptor leaves out `googleClientIds`.
   from the token: its full name, the email, and a random username nobody sees or types. Making one
   follows the center's sign-up setting: on an invite-only center it needs a live invite, and an
   invite locked to an email counts only for that email.
-- `PUT /me/google { idToken }` links Google to the signed-in account and returns `{ user }`. 409
-  when another account here has that Google account or its email, without saying which. There's no
-  unlink.
 - `POST /families/:id/invites { email? }` locks the invite to that email (stored lowercase; the
   admin sees it in the invite list). The preview says only `emailLocked: true`. The Google account
   with that email joins at once, as an active member, with no approval. Any other account gets 403
@@ -224,7 +221,7 @@ refuses that address or the whole center until the window ends. An address gets 
 hour, and the center gets 100. Google
 sign-in is 20 a minute per address, and 20 bad tokens in 15 minutes lock the address. It has no
 per-account or center-wide lock: a Google token can't be guessed, and a center-wide lock would let
-anyone turn Google sign-in off for everyone. Linking Google is 5 a minute per user. The
+anyone turn Google sign-in off for everyone. The
 operator password locks after 5 failures in 15 minutes per address, 20 an hour center-wide and 50 a
 day. A wake push past 20 in 10 minutes from one sender is sent without the wake.
 
