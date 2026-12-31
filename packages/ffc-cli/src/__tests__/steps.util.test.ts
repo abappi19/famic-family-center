@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseOptions } from '../args.util.ts';
 import type { Context } from '../context.util.ts';
 import { reserveOwnerInvite } from '../owner-invite.util.ts';
-import { readEnvFile, resolveSecrets } from '../state.util.ts';
+import { readEnvFile, resolveSecrets, saveRelay } from '../state.util.ts';
 import { deploySteps } from '../steps.util.ts';
 
 const calls: string[][] = [];
@@ -182,6 +182,21 @@ describe('options and state', () => {
     );
     await run(c);
     expect(readEnvFile(c.secretsFile)).not.toHaveProperty('FCM_SERVICE_ACCOUNT');
+  });
+
+  it('keeps the call relay the wizard saved, and clears it on request', async () => {
+    const c = context();
+    saveRelay(c.secretsFile, { host: 'turn.example.com', secret: 'north-wind' });
+    await run(c);
+    expect(readEnvFile(c.secretsFile)).toMatchObject({
+      FAMIC_TURN_HOST: 'turn.example.com',
+      FAMIC_TURN_SECRET: 'north-wind',
+      FAMIC_CENTER_KEY: expect.any(String),
+    });
+    saveRelay(c.secretsFile, null);
+    await run(c);
+    expect(readEnvFile(c.secretsFile)).not.toHaveProperty('FAMIC_TURN_HOST');
+    expect(readEnvFile(c.secretsFile)).not.toHaveProperty('FAMIC_TURN_SECRET');
   });
 
   it('takes the family name, leaves it empty to be asked for, and refuses Famic', () => {

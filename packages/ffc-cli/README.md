@@ -30,30 +30,13 @@ If a center already answers at that address, it says so, keeps its keys and upda
 
 Run by the installer, `ffc` keeps its state in `~/famic-center` (`FFC_HOME`): `.hosted-<ref>.env` for a Supabase project, `server/` for your own server. Run from a checkout without `FFC_HOME`, it keeps the Supabase state beside `apps/family-center`.
 
-From an unpacked release, run `bun ffc.js [<command> [options]]`. From a checkout, run `bun install` at the root, then:
+`ffc.js` takes no commands and no flags except `--dry-run`, and it needs a terminal. There is no other way to set up or update a center. Contributors who test against a `supabase start` stack use `bun run dev deploy --local` from the repo root, described in [local.md](../../apps/family-center/docs/local.md).
 
-```
-bun packages/ffc-cli/src/cli.ts [<command> [options]]
-```
+What each answer does:
 
-## Commands
-
-```
-ffc
-ffc deploy --project-ref <ref> [--name <family name>] [--uploads on|off] [--upload-cap <MB>] [--drizzle <dir>] [--dry-run] [--yes]
-ffc deploy --server [--domain <host>] [--reach caddy|tunnel|funnel] [--name <family name>] [...]
-ffc deploy --local [--api-url <url>] [--name <family name>] [...]
-ffc local-keys
-```
-
-- `deploy --project-ref <ref>` deploys to your Supabase project. Run `supabase login` first. The guide, with every step and option, is [apps/family-center/docs/deploy.md](../../apps/family-center/docs/deploy.md).
-- `ffc` with no arguments runs the questions above. Without a terminal it prints the usage.
-- `deploy --server` runs the center on this machine with Supabase's own self-hosting setup in Docker, and Caddy for HTTPS. With Caddy it also runs coturn for calls on TCP and UDP 3478, relaying on UDP 49160-49200, with a secret it makes once (`FAMIC_TURN_SECRET` in `server/famic.env`). `--domain` is the name that points at this machine; left out, it is `<public ip>.sslip.io`. `--reach` says what's in front of the stack: `caddy` (the default), or `tunnel` and `funnel` for a tunnel or Funnel the questions set up, which need `--domain` (a tunnel also needs its token in `FAMIC_TUNNEL_TOKEN` the first time). The guide is [apps/family-center/docs/server.md](../../apps/family-center/docs/server.md).
-- `deploy --local` deploys to the stack that `apps/family-center/scripts/local.sh up` started ([local.md](../../apps/family-center/docs/local.md)). It writes the secrets to `apps/family-center/.local-secrets.env` and restarts `supabase functions serve` with them. If realtime doesn't trust the center's key, it restarts the stack (the data is kept).
-- `--api-url <url>` (with `--local`) replaces `http://127.0.0.1:54321` as the center's address, for phones that reach this computer another way, for example `https://<mac>.<tailnet>.ts.net` from `tailscale serve --bg 54321`. The join links and QR codes carry it. It is `https://host[:port]` with no path.
-- `local-keys` makes the local realtime signing key file, which `local.sh up` calls before it starts the stack.
-- `--dry-run` prints each step and its command and changes nothing.
-- `--yes` (with `--project-ref`) answers the Supabase CLI's confirmation for migrations, secrets and functions, for runs with no one at the terminal. Check the `--dry-run` first.
+- A Supabase project deploys to it. Run `supabase login` first (the questions do it if there is no token). The guide, with every step, is [apps/family-center/docs/deploy.md](../../apps/family-center/docs/deploy.md).
+- This machine runs the center with Supabase's own self-hosting setup in Docker, and Caddy for HTTPS. With Caddy it also runs coturn for calls on TCP and UDP 3478, relaying on UDP 49160-49200, with a secret it makes once (`FAMIC_TURN_SECRET` in `server/famic.env`). The domain is the name that points at this machine, or `<public ip>.sslip.io` if you take the suggestion. A tunnel or Funnel needs a hostname (a tunnel also needs its token in `FAMIC_TUNNEL_TOKEN` the first time). The guide is [apps/family-center/docs/server.md](../../apps/family-center/docs/server.md).
+- `--dry-run` (after `bash -s --`) prints each step and its command and changes nothing.
 
 Both deploys end the same way: the command reserves the owner invite with the setup token and prints a QR code and a link like `https://famic.axonpack.dev/join?f=<code>&i=<invite>`. The first person to redeem it becomes the family's owner and an admin. When the center already has a family, it says so and prints no invite.
 
@@ -61,26 +44,19 @@ A rerun is safe. Migrations skip what's applied, the center's keys are kept (`.h
 
 ## Errors
 
-The command stops at the first step that fails, prints the reason and the usage, and exits with 1. The messages you're most likely to see:
+The command stops at the first step that fails, prints the reason and exits with 1. The messages you're most likely to see:
 
-| Message                                                                    | Fix                                                               |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `Pass exactly one of --project-ref, --server or --local.`                  | Pick one target.                                                  |
-| `--domain goes with --server and is a host name, like family.example.com.` | Drop the `https://` and any path.                                 |
-| `Install Docker: …`                                                        | Install it, or let the questions install it.                      |
-| `--reach is caddy, tunnel or funnel; tunnel and funnel need --domain.`     | Pass the hostname or `ts.net` name with `--domain`.               |
-| `Port 443 is in use by …: stop it or pick Cloudflare Tunnel, …`            | Stop that program, or pick a tunnel or Funnel.                    |
-| `Realtime refuses the center key. …`                                       | See server.md, Realtime.                                          |
-| `That is not a project ref.`                                               | Use the 20 lowercase letters from the dashboard URL.              |
-| `--api-url goes with --local and looks like https://host[:port], no path.` | Use it only with `--local`, and drop any path.                    |
-| `--name is 1 to 80 characters.`                                            | Shorten the name.                                                 |
-| `--upload-cap is 1 to 49 (MB).`                                            | Pick a cap in range.                                              |
-| `Install the Supabase CLI: …`                                              | Install it.                                                       |
-| `The local stack is not running. …`                                        | Run `scripts/local.sh up`.                                        |
-| `Run supabase login, or set SUPABASE_ACCESS_TOKEN, …`                      | Log in, or export a personal access token.                        |
-| `supabase <command> exited with <code>`                                    | Read the Supabase CLI's output above it.                          |
-| `<url>/health does not answer.`                                            | Check the function logs, then rerun.                              |
-| `Reserving the owner invite failed: <status> <body>`                       | A `401` means the functions run with an older setup token; rerun. |
+| Message                                                         | Fix                                                               |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `Install Docker: …`                                             | Install it, or let the questions install it.                      |
+| `Port 443 is in use by …: stop it or pick Cloudflare Tunnel, …` | Stop that program, or pick a tunnel or Funnel.                    |
+| `Realtime refuses the center key. …`                            | See server.md, Realtime.                                          |
+| `Install the Supabase CLI: …`                                   | Install it.                                                       |
+| `The local stack is not running. …`                             | Run `scripts/local.sh up`.                                        |
+| `Run supabase login, or set SUPABASE_ACCESS_TOKEN, …`           | Log in, or export a personal access token.                        |
+| `supabase <command> exited with <code>`                         | Read the Supabase CLI's output above it.                          |
+| `<url>/health does not answer.`                                 | Check the function logs, then rerun.                              |
+| `Reserving the owner invite failed: <status> <body>`            | A `401` means the functions run with an older setup token; rerun. |
 
 ## Tests
 

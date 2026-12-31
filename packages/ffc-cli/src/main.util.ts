@@ -1,18 +1,21 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseOptions, USAGE } from './args.util.ts';
-import { deploy } from './deploy.util.ts';
 import { wizard } from './wizard.util.ts';
 
-/** `ffc`: the wizard with no arguments at a terminal, else the command the arguments name. */
+const USAGE = `Run the install line: curl -fsSL https://famic.axonpack.dev/install.sh | bash
+(to see what it would change first: ... | bash -s -- --dry-run)`;
+
+/** `ffc.js`: the wizard at a terminal. `--dry-run` is its only option. */
 export async function main(args: string[]) {
   const here = dirname(fileURLToPath(import.meta.url));
-  if (args.includes('--help') || args.includes('-h')) return void console.log(USAGE);
   try {
     const dry = args.length === 1 && args[0] === '--dry-run';
     if ((!args.length || dry) && process.stdin.isTTY) await wizard(here, dry);
-    else await deploy(parseOptions(args), here);
+    else
+      throw new Error(
+        'ffc has no commands or flags other than --dry-run, and it needs a terminal.',
+      );
   } catch (e) {
     console.error(`${(e as Error).message}\n${USAGE}`);
     process.exitCode = 1;

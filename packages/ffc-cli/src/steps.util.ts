@@ -14,7 +14,7 @@ import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { restartLocalServe } from './local-serve.util.ts';
 import { printOwnerInvite, reserveOwnerInvite, waitForHealth } from './owner-invite.util.ts';
 import { type Cmd, output, supabase } from './run.util.ts';
-import { SECRETS, SETUP_TOKEN, trustProxy } from './secrets.const.ts';
+import { SECRETS, SETUP_TOKEN, trustProxy, TURN_HOST, TURN_SECRET } from './secrets.const.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { stage } from './stage.util.ts';
 import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
@@ -107,6 +107,8 @@ export function deploySteps(c: Context, log = console.log): Step[] {
         ...resolveSecrets(have, c.centerUrl),
         TRUST_PROXY: trustProxy(c.local ? 'local' : 'hosted'),
       };
+      // The relay the wizard asked about is kept as typed; resolveSecrets only knows the made ones.
+      if (!c.local) for (const n of [TURN_HOST, TURN_SECRET]) if (have[n]) values[n] = have[n];
       // Devices send it as `x-region`, so the functions run next to the database, not the caller.
       const token = c.local ? null : accessToken();
       if (token) values.FAMIC_FUNCTION_REGION = await projectRegion(c.ref as string, token);

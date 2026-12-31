@@ -24,11 +24,7 @@ On the server:
 curl -fsSL https://famic.axonpack.dev/install.sh | bash
 ```
 
-Pick "This machine", then how phones reach it, and type the family's name. From your own computer you can also pick "A VPS I can SSH into": it runs the same line on the server over SSH, and its questions come up in your terminal. Without a terminal, pass everything as flags:
-
-```
-curl -fsSL https://famic.axonpack.dev/install.sh | bash -s -- deploy --server --domain family.example.com --name "Rahman family"
-```
+Pick "This machine", then how phones reach it, and type the family's name. From your own computer you can also pick "A VPS I can SSH into": it runs the same line on the server over SSH, and its questions come up in your terminal.
 
 It ends with the owner invite as a QR code and a link, as a Supabase deploy does.
 

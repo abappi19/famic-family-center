@@ -79,3 +79,30 @@ export async function projectRegion(ref: string, token: string): Promise<string>
     throw new Error(`Reading the project's region failed: ${res.status} ${await res.text()}`);
   return ((await res.json()) as { region: string }).region;
 }
+
+/**
+ * Turns off "Allow public access" in the project's Realtime settings (the API calls it
+ * `private_only`), so only signed-in channels work. Returns 'present' when it already was off and
+ * 'set' when this call turned it off. Throws when the API refuses, so the caller can fall back to
+ * the dashboard.
+ */
+export async function ensureRealtimePrivate(
+  ref: string,
+  token: string,
+): Promise<'present' | 'set'> {
+  const url = `https://api.supabase.com/v1/projects/${ref}/config/realtime`;
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  const got = await fetch(url, { headers });
+  if (!got.ok)
+    throw new Error(`Reading the Realtime settings failed: ${got.status} ${await got.text()}`);
+  if (((await got.json()) as { private_only?: boolean | null }).private_only === true)
+    return 'present';
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ private_only: true }),
+  });
+  if (!res.ok)
+    throw new Error(`Turning off Realtime public access failed: ${res.status} ${await res.text()}`);
+  return 'set';
+}

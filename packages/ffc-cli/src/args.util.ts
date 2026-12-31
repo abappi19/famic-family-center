@@ -1,11 +1,5 @@
 import { parseArgs } from 'node:util';
 
-export const USAGE = `usage: ffc                (asks where the center runs, then sets it up or updates it)
-       ffc deploy [--project-ref <ref> | --server [--domain <host>] [--reach caddy|tunnel|funnel] | --local [--api-url <url>]] --name <family name>
-  [--uploads on|off] [--upload-cap <MB>] [--drizzle <dir>] [--dry-run] [--yes]
-       ffc local-keys
-       ffc --dry-run      (the questions and checks, printing what it would change)`;
-
 export type Options = {
   command: 'deploy' | 'local-keys';
   local: boolean;

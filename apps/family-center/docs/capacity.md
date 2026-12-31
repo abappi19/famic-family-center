@@ -1,6 +1,6 @@
 # How many people a small server holds
 
-Measured on 2026-12-31 on an AWS Lightsail instance in Mumbai on the $5 plan: 512 MB of memory (412 MB usable), 2 burstable vCPUs, 20 GB SSD, Ubuntu 24.04, deployed with `ffc deploy --server` and Caddy.
+Measured on 2026-12-31 on an AWS Lightsail instance in Mumbai on the $5 plan: 512 MB of memory (412 MB usable), 2 burstable vCPUs, 20 GB SSD, Ubuntu 24.04, set up with `ffc` (This machine, Caddy).
 
 ## Result: 512 MB doesn't run the center
 
