@@ -48,6 +48,8 @@ vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     posts.push(`${init.method} ${url} ${init.body}`);
     return Response.json({});
   }
+  if (url === `https://api.supabase.com/v1/projects/${REF}`)
+    return Response.json({ region: 'us-east-2' });
   if (url.endsWith('/health')) return Response.json({ ok: true });
   if (url.endsWith('/admin/api/v1/families')) {
     posts.push(url);
@@ -138,6 +140,7 @@ describe('hosted deploy steps', () => {
     expect(Object.keys(first).sort()).toEqual([
       'FAMIC_CENTER_KEY',
       'FAMIC_CRON_SECRET',
+      'FAMIC_FUNCTION_REGION',
       'FAMIC_PUBLIC_URL',
       'FAMIC_REALTIME_JWK',
       'FAMIC_SETUP_TOKEN',
@@ -148,6 +151,8 @@ describe('hosted deploy steps', () => {
     expect(first.NODE_ENV).toBe('production');
     // A Supabase project sits behind Cloudflare, which sets the caller's address.
     expect(first.TRUST_PROXY).toBe('cloudflare');
+    // The descriptor's `endpoints.region`, which devices send as `x-region`.
+    expect(first.FAMIC_FUNCTION_REGION).toBe('us-east-2');
     expect(posts).toContain(
       `PATCH https://api.supabase.com/v1/projects/${REF}/config/auth {"disable_signup":true}`,
     );

@@ -69,3 +69,13 @@ export async function disableAuthSignup(ref: string, token: string) {
   if (!res.ok)
     throw new Error(`Turning off Supabase Auth sign-ups failed: ${res.status} ${await res.text()}`);
 }
+
+/** The project's region (`us-east-2`), where its database runs. */
+export async function projectRegion(ref: string, token: string): Promise<string> {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  if (!res.ok)
+    throw new Error(`Reading the project's region failed: ${res.status} ${await res.text()}`);
+  return ((await res.json()) as { region: string }).region;
+}

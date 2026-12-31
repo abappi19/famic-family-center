@@ -3,7 +3,12 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Context } from './context.util.ts';
-import { accessToken, disableAuthSignup, ensureRealtimeKey } from './hosted-key.util.ts';
+import {
+  accessToken,
+  disableAuthSignup,
+  ensureRealtimeKey,
+  projectRegion,
+} from './hosted-key.util.ts';
 import { ensureLocalSigningKey } from './local-keys.util.ts';
 import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { restartLocalServe } from './local-serve.util.ts';
@@ -104,6 +109,9 @@ export function deploySteps(c: Context, log = console.log): Step[] {
         ...resolveSecrets(have, c.centerUrl),
         TRUST_PROXY: trustProxy(c.local ? 'local' : 'hosted'),
       };
+      // Devices send it as `x-region`, so the functions run next to the database, not the caller.
+      const token = c.local ? null : accessToken();
+      if (token) values.FAMIC_FUNCTION_REGION = await projectRegion(c.ref as string, token);
       writeEnvFile(c.secretsFile, values);
       if (!c.local) await sh(setSecrets);
     },
