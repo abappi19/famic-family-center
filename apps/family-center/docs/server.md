@@ -10,7 +10,8 @@ A machine behind a router has no public IP, so it gets a tunnel or Funnel. The f
 
 ## Before you start
 
-- Linux or macOS. About 1 GB of memory is enough without Studio; a 512 MB VPS needs a swap file (see Small servers below). For Caddy, a public IP with ports 80 and 443 open, and for calls TCP and UDP 3478 and UDP 49160-49200. Run the installer as root, or as a user in the `docker` group.
+- Linux or macOS with at least 1 GB of memory, 2 GB to be safe. A 512 MB server doesn't work (see [capacity.md](capacity.md)). For Caddy, a public IP with ports 80 and 443 open, and for calls TCP and UDP 3478 and UDP 49160-49200. Run the installer as root or as a user with sudo; the wizard adds that user to the `docker` group.
+- `unzip`, which Bun's installer needs (`sudo apt-get install -y unzip` on a fresh Ubuntu).
 - Docker with Compose. If it's missing, the installer offers to run Docker's script (`curl -fsSL https://get.docker.com | sudo sh`).
 - git, which fetches Supabase's self-hosting files.
 - A domain pointed at the server, if you have one. Without one, the installer uses `<public ip>.sslip.io`, a free name that resolves to that IP. The app needs HTTPS, and Caddy gets the certificate for either name.
@@ -30,6 +31,15 @@ curl -fsSL https://famic.axonpack.dev/install.sh | bash -s -- deploy --server --
 ```
 
 It ends with the owner invite as a QR code and a link, as a Supabase deploy does.
+
+## On a VPS from your computer
+
+1. Make the server: Ubuntu 24.04 with at least 1 GB of memory. Note its public IP and the SSH user (`ubuntu` on Lightsail and EC2, `root` on most others).
+2. In the provider's firewall, open TCP 80 and 443, TCP and UDP 3478, and UDP 49160-49200. On Lightsail that's the instance's Networking tab.
+3. Make sure `ssh user@ip` logs in with a key. With a downloaded key, load it into your agent first: `ssh-add <key file>`.
+4. On your computer, run the install line and pick "A VPS I can SSH into", then type `user@ip`. The server's questions come up in your terminal: pick "This machine", "Its own address", keep the `sslip.io` name or type your domain, then the family's name.
+
+On a cloud server the public IP isn't on any network interface, so the wizard asks the provider's metadata address to tell it from a machine behind a router. A user other than root is added to the `docker` group, and the wizard starts again under that group.
 
 ## What it does
 

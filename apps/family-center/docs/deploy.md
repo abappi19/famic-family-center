@@ -1,6 +1,6 @@
 # Deploy a family center to your Supabase project
 
-`ffc deploy` puts a family center into a Supabase project you own (or onto your own server, see [server.md](server.md)). It runs on your computer and drives the Supabase CLI with your own login. The center's keys are made on your computer and go only to your project.
+`ffc deploy` puts a family center into a Supabase project you own (or onto your own server or a VPS, see [server.md](server.md), with calls through TURN there). It runs on your computer and drives the Supabase CLI with your own login. The center's keys are made on your computer and go only to your project.
 
 ## Before you start
 
