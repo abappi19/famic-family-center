@@ -16,6 +16,8 @@ export type CenterRuntime = {
   versionGateExempt?: string[];
   /** What `POST /admin/api/v1/setup` runs: embedded migrations and the platform's hook. */
   setup?: CenterSetup;
+  /** Uploads (attachments, profile photos) handled at once; past it a client gets 503. Unset: no cap. */
+  maxUploadsInFlight?: number;
   /** Routes only this runtime serves, mounted after the core's. */
   routes?: AnyElysia[];
 };
