@@ -4,7 +4,7 @@
 #   ffc.js                               the CLI, one file
 #   supabase/config.jsonc                the Supabase project config
 #   supabase/migrations/*.sql            the family center's own migrations
-#   supabase/functions/<name>/bundle.js  the functions, bundled
+#   supabase/functions/<name>/bundle.js  the functions, bundled, with <version> as the center's version
 #   drizzle/*.sql                        @famic/center's generated migrations
 # Run after bun install.
 set -euo pipefail
@@ -14,7 +14,7 @@ name="famic-family-center-$ver"
 out="dist/$name"
 rm -rf "$out" "dist/$name.tar.gz" "dist/$name.tar.gz.sha256"
 mkdir -p "$out/supabase/migrations" "$out/drizzle"
-bun apps/family-center/build.ts
+FAMIC_VERSION="$ver" bun apps/family-center/build.ts
 bun build packages/ffc-cli/src/cli.ts --target bun --outfile "$out/ffc.js"
 src=apps/family-center/supabase
 cp "$src/config.jsonc" "$out/supabase/"

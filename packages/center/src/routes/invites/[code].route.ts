@@ -8,6 +8,7 @@ import {
   memberCount,
   requestToJoin,
 } from '../../services/family.service';
+import { assertFamilyHasRoom } from '../../services/family-capacity.service';
 import { announceMemberEvent } from '../../services/family-events.service';
 import { assertInviteEmail, consumeInvite, findLiveInvite } from '../../services/invite.service';
 import {
@@ -44,6 +45,7 @@ const accept = new Elysia().use(authMiddleware).post('/', async ({ user, params 
   const live = await findLiveInvite(code);
   assertInviteEmail(live, user.email);
   await assertNoOtherFamily(user.id, live.familyId);
+  await assertFamilyHasRoom(live.familyId);
   const invite = await consumeInvite(code);
   if (invite.email) {
     await joinActive(invite.familyId, user.id);

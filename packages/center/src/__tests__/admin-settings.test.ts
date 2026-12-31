@@ -26,6 +26,12 @@ describe('admin settings, health and usage', () => {
 
     const bad = await admin('PATCH', '/settings', { token, body: { maxUploadBytes: -1 } });
     expect(bad.status).toBe(400);
+    for (const retentionDays of [0, 366])
+      expect((await admin('PATCH', '/settings', { token, body: { retentionDays } })).status).toBe(
+        400,
+      );
+    const kept = await admin('PATCH', '/settings', { token, body: { retentionDays: 365 } });
+    expect(kept.body.retentionDays).toBe(365);
   });
 
   it('reports health and usage', async () => {

@@ -25,6 +25,12 @@ const nodePrefix: Bun.BunPlugin = {
   },
 };
 
+// A release (`scripts/pack.sh <version>`) stamps its version into the bundles, where the center
+// reads it as `CENTER_VERSION`; a build from a checkout keeps the package version.
+const define: Record<string, string> = process.env.FAMIC_VERSION
+  ? { 'process.env.FAMIC_VERSION': JSON.stringify(process.env.FAMIC_VERSION) }
+  : {};
+
 const names = readdirSync(root).filter(
   (name) => !name.startsWith('_') && existsSync(join(root, name, 'index.ts')),
 );
@@ -37,6 +43,7 @@ for (const name of names) {
     format: 'esm',
     minify: true,
     banner,
+    define,
     plugins: [nodePrefix],
   });
   if (!result.success) {

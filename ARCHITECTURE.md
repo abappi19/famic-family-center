@@ -34,7 +34,7 @@ The same routes serve every host. What changes per host is a driver: where files
 - **This machine.** Supabase's self-hosting stack in Docker, reached through Caddy with a Let's Encrypt certificate (public IP), a Cloudflare Tunnel or Tailscale Funnel.
 - **A VPS over SSH.** It runs the same install line on the server.
 
-Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks, builds `famic-family-center-<version>.tar.gz` and its `.sha256` with `scripts/pack.sh`, and publishes the GitHub release with them. The install line is the only way to get the center; there is no package or image.
+Running the install line again updates the center. `scripts/release.sh <version>` bumps `ffc-cli`, tags `v<version>` and pushes. The release workflow then runs the checks, builds `famic-family-center-<version>.tar.gz` and its `.sha256` with `scripts/pack.sh`, and publishes the GitHub release with them. `pack.sh` stamps the version into the function bundles (`FAMIC_VERSION`, read by `build.ts`), so the descriptor and the admin API report the release's version; from a checkout they report the `@famic/center` package version. The install line is the only way to get the center; there is no package or image.
 
 The tarball holds what `bun ffc.js` needs to deploy every target, with no checkout and no `bun install`:
 

@@ -1,3 +1,4 @@
+import { MAX_RETENTION_DAYS, MIN_RETENTION_DAYS } from '../consts/retention.const';
 import { t } from '../utils/schema.util';
 import { nameField } from './name.schema';
 
@@ -32,7 +33,7 @@ export const settingsPatchBody = t.Partial(
     maxMembers: t.Integer({ minimum: 1, maximum: 500 }),
     attachments: t.Boolean(),
     maxUploadBytes: t.Integer({ minimum: 1, maximum: 50 * MB }),
-    retentionDays: t.Integer({ minimum: 1, maximum: 3650 }),
+    retentionDays: t.Integer({ minimum: MIN_RETENTION_DAYS, maximum: MAX_RETENTION_DAYS }),
     pushGateway: t.Boolean(),
     allowedOrigins: t.Array(t.String({ pattern: '^https?://[^/\\s]+$', maxLength: 256 }), {
       maxItems: 20,
