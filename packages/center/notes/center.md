@@ -16,6 +16,9 @@ centers), the web console,
       key bundles and avatars
 - [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery, or when an
       undelivered one is older than the `retentionDays` setting (1 to 365, 7 by default)
+- [x] Member limit: a family with the `maxMembers` setting's number of active members (50 by
+      default, 1 to 500) refuses another through an invite, an approval or a locked invite, with
+      403 `family-full`; waiting members don't count
 - [x] Live updates: a realtime token and channel, presence and last seen
 - [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
       to an email), the owner handover, relationships, family devices, and a sync feed
