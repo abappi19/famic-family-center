@@ -56,6 +56,8 @@ vi.mock('@famic/center/services/attachment.service', () => ({
   storeAttachment: services.storeAttachment,
   fetchAttachment: services.fetchAttachment,
   ackAttachment: services.ackAttachment,
+  // The cap itself is tested in the center; here the bytes only pass through.
+  readUpload: async (request: Request) => new Uint8Array(await request.arrayBuffer()),
 }));
 vi.mock('@famic/center/services/realtime-token.service', () => ({
   mintRealtimeToken: services.mintRealtimeToken,

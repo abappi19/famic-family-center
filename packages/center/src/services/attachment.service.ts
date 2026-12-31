@@ -11,6 +11,7 @@ import { drivers } from '../drivers';
 import { attachmentRecipients, attachments } from '../db/schema';
 import { requireAttachments, settingsNow } from './center-settings.service';
 import { requireFamilyDevices } from './family-access.service';
+import { readCapped } from './link-preview.service';
 import { mediaRulesOf } from './media-rules.service';
 import { lockUser } from './user-lock.service';
 import { status } from '../utils/http-error.util';
@@ -26,6 +27,20 @@ export const ATTACHMENT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 // The id is a validated uuid, so it can't climb out of the folder.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const TOO_LARGE = { error: 'That file is too large for this center' };
+
+/**
+ * An upload's bytes, refused with 413 past the center's cap: from `content-length` before anything is
+ * read, and while reading for a body that doesn't say or lies. The family's own cap is checked after.
+ */
+export async function readUpload(request: Request) {
+  const cap = settingsNow().maxUploadBytes;
+  if (Number(request.headers.get('content-length') ?? 0) > cap) throw status(413, TOO_LARGE);
+  const bytes = await readCapped(request, cap);
+  if (!bytes) throw status(413, TOO_LARGE);
+  return bytes;
+}
 
 /** Stores an encrypted file for the listed devices. The server can't open it: the key is in the E2E message. */
 export async function storeAttachment(
