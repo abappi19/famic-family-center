@@ -10,16 +10,12 @@ import { findOwnerInvite } from './admin/redeem-owner-invite.service';
 import { loadSettings } from './center-settings.service';
 import { verifyGoogleToken } from './google-token.service';
 import { assertInviteEmail, findLiveInvite } from './invite.service';
-import { burnPasswordCheck, hashPassword, verifyPassword } from './password.service';
 import { createSession, deleteSession } from './session.service';
 
-export type SignUpInput = {
-  username: string;
-  fullName: string;
-  password: string;
-  adult?: boolean;
-  policyVersion?: string;
-  invite?: string;
+/** Username and password sign-in is gone: a member joins with Google. The app shows the `error`. */
+export const GOOGLE_ONLY = {
+  error: 'Sign in with Google to join this family',
+  code: 'google-only',
 };
 
 /**
@@ -35,25 +31,7 @@ async function assertMaySignUp(invite: string | undefined, email?: string) {
     throw status(403, { error: 'This center is invite only. Open your invite link to sign up.' });
 }
 
-export async function signUp(input: SignUpInput) {
-  await assertMaySignUp(input.invite);
-  const [user] = await db
-    .insert(users)
-    .values({
-      username: input.username.toLowerCase(),
-      fullName: input.fullName.trim(),
-      passwordHash: await hashPassword(input.password),
-      ...consent(input),
-    })
-    .onConflictDoNothing({ target: users.username })
-    .returning();
-
-  if (!user) throw status(409, { error: 'That username is taken' });
-
-  return { token: await createSession(user.id), user: toPublicUser(user) };
-}
-
-/** Consent fields as sign-up takes them: old apps send neither and are asked at their next update. */
+/** Consent fields as Google sign-in takes them: apps that send neither are asked at their next update. */
 const consent = (input: { adult?: boolean; policyVersion?: string }) => ({
   declaredMinor: input.adult === false,
   ...(input.adult && input.policyVersion
@@ -61,8 +39,11 @@ const consent = (input: { adult?: boolean; policyVersion?: string }) => ({
     : {}),
 });
 
-export type GoogleSignInInput = Pick<SignUpInput, 'adult' | 'policyVersion' | 'invite'> & {
+export type GoogleSignInInput = {
   idToken: string;
+  adult?: boolean;
+  policyVersion?: string;
+  invite?: string;
 };
 
 /**
@@ -128,22 +109,6 @@ export async function linkGoogle(userId: string, idToken: string) {
       throw status(409, GOOGLE_TAKEN);
     });
   return { user: toPublicUser(updated!) };
-}
-
-export async function logIn(username: string, password: string) {
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.username, username.toLowerCase()))
-    .limit(1);
-
-  // One message for both cases, so the answer does not say which usernames exist.
-  if (!user) await burnPasswordCheck(password);
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
-    throw status(401, { error: 'Wrong username or password' });
-  }
-
-  return { token: await createSession(user.id), user: toPublicUser(user) };
 }
 
 /**

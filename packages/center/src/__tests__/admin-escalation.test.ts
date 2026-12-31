@@ -3,14 +3,20 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, updateSettings } from '../services/center-settings.service';
 import { admin, operatorToken } from './admin.fixture';
 import { call, signUp } from './api.fixture';
+import { googleToken, useFakeGoogle } from './google.fixture';
+
+useFakeGoogle();
 
 const newFamily = (token: string) => call('POST', '/families', { token, body: { name: 'Mine' } });
 
 let counter = 0;
 const signUpWith = (invite?: string) => {
   counter += 1;
-  return call('POST', '/auth/signup', {
-    body: { username: `esc${counter}`, fullName: 'Esc', password: 'correct horse', invite },
+  return call('POST', '/auth/google', {
+    body: {
+      idToken: googleToken({ sub: `esc-${counter}`, email: `esc${counter}@example.com` }),
+      invite,
+    },
   });
 };
 

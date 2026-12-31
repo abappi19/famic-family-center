@@ -13,28 +13,17 @@ describe('auth', () => {
     expect(me.body.device).toBeNull();
   });
 
-  it('refuses a taken username, case-insensitively', async () => {
-    const { username } = await signUp('bob');
-    const again = await call('POST', '/auth/signup', {
-      body: { username: username.toUpperCase(), fullName: 'B', password: 'correct horse' },
-    });
-    expect(again.status).toBe(409);
-  });
-
-  it('logs in with the right password only, with one error for both failures', async () => {
-    const { username } = await signUp('cat');
-    const good = await call('POST', '/auth/login', {
-      body: { username, password: 'correct horse' },
-    });
-    expect(good.status).toBe(200);
-    expect(good.body.token).toBeTypeOf('string');
-
-    const wrong = await call('POST', '/auth/login', { body: { username, password: 'nope nope' } });
-    const missing = await call('POST', '/auth/login', {
-      body: { username: 'nobody', password: 'x' },
-    });
-    expect(wrong.status).toBe(401);
-    expect(missing.body).toEqual(wrong.body);
+  it('refuses username and password sign-up and login with the google-only code', async () => {
+    for (const path of ['/auth/signup', '/auth/login']) {
+      const res = await call('POST', path, {
+        body: { username: 'ana', password: 'correct horse' },
+      });
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({
+        error: 'Sign in with Google to join this family',
+        code: 'google-only',
+      });
+    }
   });
 
   it('rejects a missing or revoked token', async () => {
@@ -43,13 +32,6 @@ describe('auth', () => {
     const { token } = await signUp('dan');
     await call('POST', '/auth/logout', { token });
     expect((await call('GET', '/me', { token })).status).toBe(401);
-  });
-
-  it('validates the body', async () => {
-    const bad = await call('POST', '/auth/signup', {
-      body: { username: 'a', fullName: '', password: 'x' },
-    });
-    expect(bad.status).toBe(400);
   });
 
   it('refuses an empty profile update', async () => {
@@ -78,36 +60,6 @@ describe('client address', () => {
     expect(clientIp({ request, headers: { 'x-forwarded-for': '1.2.3.4' }, server })).toBe(
       '203.0.113.7',
     );
-  });
-
-  it('keeps counting signups when a spoofed address changes on every request', async () => {
-    delete process.env.TRUST_PROXY;
-    const statuses = [];
-    for (let i = 0; i < 6; i += 1) {
-      const response = await call('POST', '/auth/signup', {
-        ip: `198.51.100.${i}`,
-        body: { username: `spoof${i}x`, fullName: 'S', password: 'correct horse' },
-      });
-      statuses.push(response.status);
-    }
-    process.env.TRUST_PROXY = 'cloudflare';
-    expect(statuses.at(-1)).toBe(429);
-  });
-});
-
-describe('login rate limit', () => {
-  it('locks a username out after ten attempts in a minute', async () => {
-    const { username } = await signUp('rate');
-    let last = 0;
-    for (let i = 0; i < 11; i += 1) {
-      last = (
-        await call('POST', '/auth/login', {
-          ip: `10.9.9.${i}`,
-          body: { username, password: 'wrong wrong' },
-        })
-      ).status;
-    }
-    expect(last).toBe(429);
   });
 });
 

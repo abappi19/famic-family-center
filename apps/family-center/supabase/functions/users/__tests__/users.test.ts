@@ -4,7 +4,7 @@ import '@famic/center/__tests__/setup-db';
 import { describe, expect, it } from 'vitest';
 
 import { app } from '@famic/center/__tests__/app.fixture';
-import { call, registerDevice } from '@famic/center/__tests__/api.fixture';
+import { newSession, registerDevice } from '@famic/center/__tests__/api.fixture';
 import { makeFamily } from '@famic/center/__tests__/family.fixture';
 import { ETAG_ROUTES } from '@famic/center/utils/etag.util';
 
@@ -43,13 +43,10 @@ describe('users function', () => {
   it('hands out a family member their bundle, as the center does', async () => {
     const { members } = await makeFamily(2);
     const [a, b] = members as [(typeof members)[0], (typeof members)[0]];
-    const mine = await registerDevice(a.token);
+    await registerDevice(a.token);
     const theirs = await registerDevice(b.token);
     // `a` has a device now; so does `b`. A fresh token per call keeps the sessions apart.
-    const login = await call('POST', '/auth/login', {
-      body: { username: a.username, password: 'correct horse', deviceId: mine.id },
-    });
-    const token = (login.body.token as string | undefined) ?? a.token;
+    const token = await newSession(a);
     const res = await fn(`/users/${b.user.id}/bundles`, token);
     expect([200, 409]).toContain(res.status);
     expect(theirs.id).toBeTruthy();

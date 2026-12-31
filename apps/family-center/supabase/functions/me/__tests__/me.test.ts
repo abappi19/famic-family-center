@@ -40,10 +40,11 @@ vi.mock('@famic/center/services/phone.service', () => ({
   clearPhone: async () => {},
   verifyPhone: async () => ({}),
 }));
-vi.mock('@famic/center/services/password-change.service', () => ({
-  changePassword: async () => {
-    throw status(403, { error: 'Wrong password' });
+vi.mock('@famic/center/services/account.service', () => ({
+  deleteOwnAccount: async () => {
+    throw status(403, { error: 'That’s not the Google account on this account' });
   },
+  exportAccount: async () => ({}),
 }));
 
 setDrivers({ kv: memoryKv });
@@ -112,9 +113,7 @@ describe('me', () => {
   });
 
   it('passes a service error through', async () => {
-    const res = await call('PUT', '/me/password', {
-      json: { current: 'x', next: 'longenough', signOutOthers: false },
-    });
+    const res = await call('DELETE', '/me', { json: { idToken: 'a.b.c' } });
     expect(res.status).toBe(403);
   });
 

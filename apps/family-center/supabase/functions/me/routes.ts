@@ -5,7 +5,6 @@ import { ValidationError } from 'elysia/error';
 import {
   acceptPolicyBody,
   backupKeyBody,
-  changePasswordBody,
   deleteAccountBody,
   googleLinkBody,
   phoneBody,
@@ -16,7 +15,6 @@ import { removeAvatar, setAvatar } from '@famic/center/services/avatar.service';
 import { readBackupKey, storeBackupKey } from '@famic/center/services/backup-key.service';
 import { findDevice, toPublicDevice } from '@famic/center/services/device.service';
 import { requireDevice } from '@famic/center/services/own-device.service';
-import { changePassword } from '@famic/center/services/password-change.service';
 import { clearPhone, verifyPhone } from '@famic/center/services/phone.service';
 import { acceptPolicy, updateProfile } from '@famic/center/services/profile.service';
 import { linkGoogle } from '@famic/center/services/sign-in.service';
@@ -103,19 +101,6 @@ export const routes = [
     handle: ({ auth }) => {
       requireDevice(auth.deviceId);
       return exportAccount(auth.user.id);
-    },
-  }),
-  route({
-    method: 'PUT',
-    path: '/me/password',
-    auth: true,
-    body: changePasswordBody,
-    handle: async ({ auth, body }) => {
-      await changePassword(
-        { userId: auth.user.id, sessionId: auth.sessionId, deviceId: auth.deviceId },
-        body,
-      );
-      return { ok: true };
     },
   }),
   route({

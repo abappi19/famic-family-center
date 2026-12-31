@@ -34,16 +34,6 @@ function expectWall(response: Response) {
 }
 
 describe('rate budgets', () => {
-  it('auth: sign-up is 5 a minute per address, and the 429 carries retry-after', async () => {
-    const { limit } = BUDGETS.signup;
-    const body = { username: 'walled', fullName: 'W', password: 'correct horse' };
-    const ok = await hammer(limit, 'POST', '/auth/signup', { ip: '10.7.0.1', body });
-    expect(ok.status).not.toBe(429);
-    const response = await hammer(1, 'POST', '/auth/signup', { ip: '10.7.0.1', body });
-    expectWall(response);
-    expect(await response.json()).toMatchObject({ retryAfter: expect.any(Number) });
-  });
-
   it('link polling: creating a link request is 10 a minute per address', async () => {
     const body = { publicKey: 'k'.repeat(44), name: 'Browser' };
     await hammer(BUDGETS['link-create'].limit, 'POST', '/link-requests', { ip: '10.7.0.2', body });

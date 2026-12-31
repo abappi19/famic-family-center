@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { call, fakeKey, registerDevice, signUp } from './api.fixture';
+import { call, fakeKey, newSession, registerDevice, signUp } from './api.fixture';
 
 describe('device authorization across users', () => {
   it("never lists, deletes or edits another user's device", async () => {
@@ -30,9 +30,7 @@ describe('device authorization across users', () => {
   it('refuses key writes from a session that has no device yet', async () => {
     const alice = await signUp('nodev');
     const device = await registerDevice(alice.token);
-    const login = await call('POST', '/auth/login', {
-      body: { username: alice.username, password: 'correct horse' },
-    });
+    const login = { body: { token: await newSession(alice) } };
 
     const second = await call('POST', `/devices/${device.id}/prekeys`, {
       token: login.body.token,
@@ -43,9 +41,7 @@ describe('device authorization across users', () => {
 
   it('logging out one session leaves the account other sessions alone', async () => {
     const alice = await signUp('multi');
-    const login = await call('POST', '/auth/login', {
-      body: { username: alice.username, password: 'correct horse' },
-    });
+    const login = { body: { token: await newSession(alice) } };
     await call('POST', '/auth/logout', { token: login.body.token });
 
     expect((await call('GET', '/me', { token: login.body.token })).status).toBe(401);

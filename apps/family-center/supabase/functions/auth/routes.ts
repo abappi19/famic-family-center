@@ -1,21 +1,20 @@
-import { googleSignInBody, loginBody, signupBody } from '@famic/center/schemas/auth.schema';
-import { logIn, signInWithGoogle, signOut, signUp } from '@famic/center/services/sign-in.service';
+import { googleSignInBody } from '@famic/center/schemas/auth.schema';
+import { GOOGLE_ONLY, signInWithGoogle, signOut } from '@famic/center/services/sign-in.service';
+import { HttpError } from '@famic/center/utils/http-error.util';
 
 import { route } from '../_shared/handler';
 
 export const routes = [
-  route({
-    method: 'POST',
-    path: '/auth/signup',
-    body: signupBody,
-    handle: ({ body }) => signUp(body),
-  }),
-  route({
-    method: 'POST',
-    path: '/auth/login',
-    body: loginBody,
-    handle: ({ body }) => logIn(body.username, body.password),
-  }),
+  // Username and password sign-in is gone: a member joins with Google.
+  ...['/auth/signup', '/auth/login'].map((path) =>
+    route({
+      method: 'POST',
+      path,
+      handle: () => {
+        throw new HttpError(403, GOOGLE_ONLY);
+      },
+    }),
+  ),
   route({
     method: 'POST',
     path: '/auth/google',
