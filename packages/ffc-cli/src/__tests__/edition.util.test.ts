@@ -57,13 +57,13 @@ describe('the edition on the command line and on updates', () => {
     delete process.env.FFC_HOME;
   });
 
-  it('takes --edition with --server only, and lite only through Caddy', () => {
+  it('takes --edition with --server only, and lite with any reach', () => {
     expect(parseOptions(['deploy', '--server', '--edition', 'lite', '--name', 'R'])).toMatchObject({
       edition: 'lite',
     });
     expect(() => parseOptions(['deploy', '--local', '--edition', 'lite'])).toThrow(/--edition/);
     expect(() => parseOptions(['deploy', '--server', '--edition', 'tiny'])).toThrow(/--edition/);
-    expect(() =>
+    expect(
       parseOptions([
         'deploy',
         '--server',
@@ -73,8 +73,10 @@ describe('the edition on the command line and on updates', () => {
         'funnel',
         '--domain',
         'a.b',
+        '--name',
+        'R',
       ]),
-    ).toThrow(/Caddy only/);
+    ).toMatchObject({ edition: 'lite', reach: 'funnel' });
   });
 
   it('keeps the edition a server already runs, and refuses switching it', () => {

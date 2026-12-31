@@ -6,6 +6,7 @@ import { log, select } from '@clack/prompts';
 import type { Reach } from './args.util.ts';
 import { cloudVm, ownsIp, publicIp } from './machine.util.ts';
 import { act, answer, check, fail, tag, wizardRun } from './milestone.util.ts';
+import { LITE_PORT } from './lite-files.util.ts';
 import { prepareCaddy } from './reach-caddy.util.ts';
 import { prepareFunnel } from './reach-funnel.util.ts';
 import { prepareTunnel } from './reach-tunnel.util.ts';
@@ -72,14 +73,6 @@ export async function prepareServer(lite = false): Promise<{ domain: string; rea
     }
     return direct ? `Public IP ${ip}` : `Behind a router (the internet sees ${ip})`;
   });
-  // The lite center gets its certificate through Caddy and runs coturn, which a tunnel can't carry.
-  if (lite) {
-    if (!direct)
-      fail(
-        'The lite center needs a public IP: this machine is behind a router. Run it on a VPS, or on a machine with at least 1.5 GB of memory to use the full stack with a tunnel.',
-      );
-    return { domain: await prepareCaddy(ip ?? ''), reach: 'caddy' };
-  }
   if (!direct)
     log.warn(
       `${tag(2)} This machine has no public IP, so phones reach it through a tunnel. While it sleeps or is off, your family can't send messages or sync.`,
@@ -115,6 +108,10 @@ export async function prepareServer(lite = false): Promise<{ domain: string; rea
       ? await prepareCaddy(ip ?? '')
       : reach === 'tunnel'
         ? await prepareTunnel()
-        : await prepareFunnel();
+        : await prepareFunnel(lite ? LITE_PORT : undefined);
+  if (reach !== 'caddy')
+    log.info(
+      `${tag(2)} A tunnel or Funnel carries no UDP, so there is no relay: calls connect directly, which works on most home networks and not on strict ones.`,
+    );
   return { domain, reach };
 }

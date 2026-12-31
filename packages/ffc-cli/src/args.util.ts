@@ -77,8 +77,6 @@ export function parseOptions(args: string[]): Options {
     throw new Error('--reach is caddy, tunnel or funnel; tunnel and funnel need --domain.');
   if (o.edition && (!o.server || !['lite', 'full'].includes(o.edition)))
     throw new Error('--edition goes with --server and is lite or full.');
-  if (o.edition === 'lite' && o.reach !== 'caddy')
-    throw new Error('The lite center is reached through Caddy only: leave out --reach.');
   if (o['api-url'] && (!o.local || !/^https?:\/\/[^/]+$/.test(o['api-url'])))
     throw new Error('--api-url goes with --local and looks like https://host[:port], no path.');
   if (o.uploads !== 'on' && o.uploads !== 'off') throw new Error('--uploads takes on or off.');

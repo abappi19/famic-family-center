@@ -24,6 +24,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] A local stack on the Mac with a smoke check and a realtime row-level security check ([local guide](../apps/family-center/docs/local.md))
 - [x] Releases: `scripts/release.sh`, a release workflow, a tarball with its `.sha256` ([ARCHITECTURE](../ARCHITECTURE.md#deploy-targets))
 - [x] The lite center for servers under 1.5 GB of memory: one process with Postgres, Caddy and coturn from apt, no Docker; fits 512 MB ([server guide](../apps/family-center/docs/server.md#the-lite-center), [capacity](../apps/family-center/docs/capacity.md#the-lite-center-fits))
+- [x] The lite center is reached the same ways as the full stack: Caddy with a public IP, a Cloudflare Tunnel or a Tailscale Funnel behind a router (calls connect directly there, with no relay) ([server guide](../apps/family-center/docs/server.md#the-lite-center))
 - [x] `ffc` picks lite or full from memory, CPUs, free disk and architecture, keeps the edition on updates, refuses full under 1 GB; `--edition lite|full` ([ffc](../packages/ffc-cli/README.md))
 - [x] Lite updates dump the database first and roll back to the previous release when `/health` doesn't answer in 30 s; the newest 3 releases stay ([server guide](../apps/family-center/docs/server.md#the-lite-center))
 - [x] A separate lite release: `lite-v*` tags, a binary per Linux architecture with its `.sha256`, and `lite.json` on `lite-latest` ([ARCHITECTURE](../ARCHITECTURE.md#deploy-targets))

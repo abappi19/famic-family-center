@@ -73,6 +73,15 @@ export const env = {
   get turnHost() {
     return read('FAMIC_TURN_HOST');
   },
+  /** `off` turns attachments off whatever the owner set; the lite install writes it. */
+  get uploadsOff() {
+    return read('FAMIC_UPLOADS') === 'off';
+  },
+  /** An upload ceiling in MB over the owner's setting; the lite install writes it. */
+  get uploadCapMb() {
+    const mb = Number(read('FAMIC_UPLOAD_CAP'));
+    return mb > 0 ? mb : undefined;
+  },
   /** What a scheduler sends to `POST /internal/retention` as its bearer token. */
   get cronSecret() {
     return read('FAMIC_CRON_SECRET');

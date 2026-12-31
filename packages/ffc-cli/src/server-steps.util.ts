@@ -37,11 +37,13 @@ const FRONT = {
   funnel: ', with the gateway on 127.0.0.1:8000 for Funnel',
 };
 
-const REACH_FIX = {
+/** What to check when the center doesn't answer at its public address; `logs` is how to read the tunnel's. */
+export const REACH_FIX = {
   caddy: (d: string) => `Check that ${d} points at this server and ports 80 and 443 are open.`,
-  tunnel: (d: string) =>
-    `Check the tunnel: docker logs ${COMPOSE_PROJECT}-cloudflared-1, and that ${d} routes to it in Cloudflare.`,
-  funnel: () => 'Check Funnel with tailscale funnel status: it should proxy to 127.0.0.1:8000.',
+  tunnel: (d: string, logs = `docker logs ${COMPOSE_PROJECT}-cloudflared-1`) =>
+    `Check the tunnel: ${logs}, and that ${d} routes to it in Cloudflare.`,
+  funnel: () =>
+    'Check Funnel with tailscale funnel status: it should proxy to the center on 127.0.0.1.',
 };
 
 export const DOCKER_INSTALL = 'curl -fsSL https://get.docker.com | sudo sh';

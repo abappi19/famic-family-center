@@ -17,12 +17,12 @@ On a Linux server (x64 or arm64) with less than 1.5 GB of memory, `install.sh` d
 With no arguments at a terminal, `ffc` asks where the center should run:
 
 - A Supabase project: it checks the Supabase CLI (and offers to install it with Homebrew on a Mac), runs `supabase login` if there is no token, lists your projects to pick from, and asks for the database password unless `SUPABASE_DB_PASSWORD` is set.
-- This machine: first it checks the memory, CPUs, free disk and architecture and says which edition fits, in one line. Below 1.5 GB of memory on Linux that's the lite center: no Docker, Caddy only (it needs a public IP), and a question about turning off snapd and the SSM agent when the server has snap. Otherwise it checks Docker (and runs Docker's install script on Linux), finds whether the machine has a public IP or sits behind a router, and asks how phones reach it:
+- This machine: first it checks the memory, CPUs, free disk and architecture and says which edition fits, in one line. Below 1.5 GB of memory on Linux that's the lite center: no Docker, and a question about turning off snapd and the SSM agent when the server has snap. Otherwise it checks Docker (and runs Docker's install script on Linux). Either way it finds whether the machine has a public IP or sits behind a router, and asks how phones reach it:
   - Its own address (only with a public IP): it checks ports 80 and 443 are free, asks for a domain (suggesting `<public ip>.sslip.io`, so no domain is needed), and checks the domain points here. Caddy gets the certificate.
   - Cloudflare Tunnel: it checks cloudflared (installed with Homebrew on a Mac, or into `~/famic-center/bin` on Linux), runs `cloudflared tunnel login` unless you're logged in, asks for the hostname, creates the `famic-center` tunnel and its DNS record, and runs the tunnel in a container beside the stack.
   - Tailscale Funnel: it checks Tailscale is logged in and Funnel is allowed (with the admin link if it isn't), picks the first Funnel port (443, 8443, 10000) that nothing else serves on, and turns Funnel on for the gateway at `127.0.0.1:8000`. The address is the machine's `ts.net` name.
 
-  The default is its own address with a public IP, else Funnel. Behind a router it warns that the family can't send or sync while the machine sleeps.
+  The default is its own address with a public IP, else Funnel. Behind a router it warns that the family can't send or sync while the machine sleeps. A tunnel or Funnel carries no UDP, so the wizard says calls connect directly, with no relay. The lite center takes the same three choices: Funnel points at the center on `127.0.0.1:8787`, and a tunnel runs cloudflared as the `famic-cloudflared` systemd service (its token in `~/famic-center/lite/cloudflared.env`) pointed at the same address. Neither installs Caddy or coturn. Lite keeps the wizard's upload answers in `center.env` (`FAMIC_UPLOADS`, `FAMIC_UPLOAD_CAP`, read by the center), checks that the `/ws` socket opens at the public address, and turns off the old way in when a rerun picks another reach.
 
 - A VPS I can SSH into: it asks for `user@host`, checks SSH logs in with a key, shows the server's system and CPUs, and runs the install line there with `ssh -t`, under a `── on user@host ──` line.
 
@@ -65,6 +65,7 @@ The command stops at the first step that fails, prints the reason and exits with
 | `This server already runs the … center. Moving it to … isn't built yet: …` | The wizard keeps the edition the server runs.                     |
 | `The lite center needs apt-get (Ubuntu or Debian with systemd).`           | Use Ubuntu or Debian.                                             |
 | `The lite center <v> did not answer on /health, so <old> runs again. …`    | Read `journalctl -u famic-center`; the old release keeps running. |
+| `No tunnel token. Run the install line again and pick Cloudflare Tunnel.`  | A lite tunnel rerun lost its saved token; pick the tunnel again.  |
 | `This is the lite download, which sets up the lite center only. …`         | Run the install line with `FFC_LITE=0`.                           |
 
 ## Tests
