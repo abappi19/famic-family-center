@@ -20,6 +20,26 @@ import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { stage } from './stage.util.ts';
 import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
 
+/** One-path functions that older releases deployed and `api` replaced; an update deletes them. */
+export const RETIRED_FUNCTIONS = [
+  'admin',
+  'attachments',
+  'auth',
+  'calls',
+  'devices',
+  'envelopes',
+  'families',
+  'gifs',
+  'health',
+  'internal',
+  'link-preview',
+  'link-requests',
+  'me',
+  'sharing',
+  'users',
+  'v1',
+];
+
 export type Step = { title: string; cmd?: Cmd; note?: string; run: () => void | Promise<void> };
 
 /**
@@ -202,6 +222,21 @@ export function deploySteps(c: Context, log = console.log): Step[] {
       log('Kept the cron secret the project has; leaving the Vault entry as it is.');
     },
   });
+  if (!c.local && !c.server)
+    add({
+      // After the Vault step: the cron job calls `api` now, not the `internal` function.
+      title: `Delete the older one-path functions this release no longer ships (${RETIRED_FUNCTIONS.join(', ')}), if the project has them`,
+      cmd: at(['functions', 'delete', '<name>']),
+      note: 'a function the project never had is skipped',
+      run: async () => {
+        for (const name of RETIRED_FUNCTIONS)
+          try {
+            await sh(at(['functions', 'delete', name]));
+          } catch (e) {
+            if (!/not found|does not exist|404/i.test((e as Error).message)) throw e;
+          }
+      },
+    });
   add({
     title: 'Enable row level security on every app table',
     cmd: q('rls.sql'),
@@ -252,19 +287,19 @@ export function prepareSteps(c: Context, keyChanged = (_changed: boolean) => {})
 export function inviteStep(c: Context, setupToken: () => string, log = console.log): Step[] {
   return [
     {
-      title: `Check the center answers at ${c.centerUrl}`,
-      note: `GET ${c.centerUrl}/health`,
+      title: `Check the center answers at ${c.centerApi}`,
+      note: `GET ${c.centerApi}/health`,
       run: async () => {
-        if (!(await waitForHealth(c.centerUrl)))
-          throw new Error(`${c.centerUrl}/health does not answer.`);
+        if (!(await waitForHealth(c.centerApi)))
+          throw new Error(`${c.centerApi}/health does not answer.`);
       },
     },
     {
       title: `Reserve the owner invite for "${c.name}" with the setup token, and print its link and QR`,
-      note: `POST ${c.centerUrl}/admin/api/v1/families`,
+      note: `POST ${c.centerApi}/admin/api/v1/families`,
       run: async () => {
         log(`\nCenter URL:   ${c.centerUrl}`);
-        await printOwnerInvite(await reserveOwnerInvite(c.centerUrl, setupToken(), c.name), log);
+        await printOwnerInvite(await reserveOwnerInvite(c.centerApi, setupToken(), c.name), log);
       },
     },
   ];

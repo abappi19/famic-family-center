@@ -7,7 +7,7 @@ import { parseOptions } from '../args.util.ts';
 import type { Context } from '../context.util.ts';
 import { reserveOwnerInvite } from '../owner-invite.util.ts';
 import { readEnvFile, resolveSecrets, saveRelay } from '../state.util.ts';
-import { deploySteps } from '../steps.util.ts';
+import { deploySteps, RETIRED_FUNCTIONS } from '../steps.util.ts';
 
 const calls: string[][] = [];
 let secretNames = '';
@@ -97,7 +97,8 @@ function context(): Context {
     buildScript: join(projectDir, 'no-build.ts'),
     apiUrl: `https://${REF}.supabase.co`,
     centerUrl,
-    cronUrl: centerUrl,
+    centerApi: `${centerUrl}/api`,
+    cronUrl: `${centerUrl}/api`,
     staged,
     secretsFile: join(projectDir, `.hosted-${REF}.env`),
     serverDir: join(projectDir, 'server'),
@@ -133,6 +134,7 @@ describe('hosted deploy steps', () => {
       'secrets set',
       'functions deploy',
       'db query',
+      'functions delete',
       'db query',
       'db query',
       'db query',
@@ -141,6 +143,20 @@ describe('hosted deploy steps', () => {
     expect(deploy?.cmd?.args).toEqual(
       expect.arrayContaining(['health', '--no-verify-jwt', '--use-api']),
     );
+  });
+
+  it('deletes the older one-path functions after the cron URL moves to api, and keeps the three it ships', async () => {
+    const c = context();
+    await run(c);
+    const at = (pred: (a: string[]) => boolean) => calls.findIndex(pred);
+    const vault = at((a) => a.some((x) => x.endsWith('vault.sql')));
+    const deleted = calls.filter((a) => a[1] === 'functions' && a[2] === 'delete').map((a) => a[3]);
+    expect(deleted).toEqual(RETIRED_FUNCTIONS);
+    expect(deleted).toEqual(expect.arrayContaining(['internal', 'health', 'v1']));
+    for (const kept of ['api', 'famic-center', 'invites']) expect(deleted).not.toContain(kept);
+    expect(at((a) => a[2] === 'delete')).toBeGreaterThan(vault);
+    // pg_cron's `<url>/internal/retention` reaches the router, not the deleted function.
+    expect(c.cronUrl).toBe(`${c.centerUrl}/api`);
   });
 
   it('a rerun reuses the keys, imports the realtime key once, and makes a new setup token', async () => {

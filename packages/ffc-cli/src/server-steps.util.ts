@@ -29,7 +29,7 @@ import {
 } from './server-files.util.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
-import { inviteStep, prepareSteps, type Step } from './steps.util.ts';
+import { inviteStep, prepareSteps, RETIRED_FUNCTIONS, type Step } from './steps.util.ts';
 
 const FRONT = {
   caddy: ' and Caddy, which gets the certificate',
@@ -180,6 +180,8 @@ export function serverSteps(c: Context, log = console.log): Step[] {
     {
       title: `Copy the functions (${c.functionNames.join(', ')}) into volumes/functions`,
       run: () => {
+        for (const name of RETIRED_FUNCTIONS)
+          rmSync(join(dir, 'volumes', 'functions', name), { recursive: true, force: true });
         for (const name of c.functionNames) {
           const to = join(dir, 'volumes', 'functions', name);
           mkdirSync(to, { recursive: true });

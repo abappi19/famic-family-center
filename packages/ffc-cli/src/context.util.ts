@@ -14,8 +14,10 @@ export type Context = Options & {
   functionNames: string[];
   buildScript: string;
   apiUrl: string;
-  /** The app's API: one function per top-level path under it (`<api>/auth/login` is `auth`). */
+  /** The address a join link carries: the lite center's root, or Supabase's `<url>/functions/v1`. */
   centerUrl: string;
+  /** Where the API answers: `centerUrl`, or `<centerUrl>/api` on Supabase, whose `api` function serves every path. */
+  centerApi: string;
   cronUrl: string;
   /** A temp copy of the project the Supabase CLI runs in. */
   staged: string;
@@ -62,6 +64,7 @@ export function makeContext(o: Options, here: string, staged: string): Context {
   const serverDir = join(ffcHome(), 'server');
   // The lite center serves the API at the root; Supabase serves it under /functions/v1.
   const centerUrl = lite ? apiUrl : `${apiUrl}/functions/v1`;
+  const centerApi = lite ? centerUrl : `${centerUrl}/api`;
   return {
     ...o,
     pkgRoot,
@@ -79,12 +82,13 @@ export function makeContext(o: Options, here: string, staged: string): Context {
     buildScript: join(projectDir, 'build.ts'),
     apiUrl,
     centerUrl,
+    centerApi,
     // pg_cron runs inside the database container, which reaches the API through kong.
     cronUrl: o.local
-      ? 'http://supabase_kong_family-center:8000/functions/v1'
+      ? 'http://supabase_kong_family-center:8000/functions/v1/api'
       : o.server
-        ? 'http://kong:8000/functions/v1'
-        : centerUrl,
+        ? 'http://kong:8000/functions/v1/api'
+        : centerApi,
     staged,
     // Beside the project, unless FFC_HOME says where (the installer keeps them out of its checkout,
     // which an update replaces).
