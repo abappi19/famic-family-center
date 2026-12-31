@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { FCM_SECRET, SECRETS } from './secrets.const.ts';
+import { SECRETS } from './secrets.const.ts';
 
 /** `NAME=value` lines; the value runs to the end of the line (a JWK has `=` in it). */
 export function readEnvFile(file: string): Record<string, string> {
@@ -35,21 +35,5 @@ export function resolveSecrets(
     if (!s.keep || !(s.name in have)) values[s.name] = s.make(centerUrl);
     else if (have[s.name]) values[s.name] = have[s.name];
   }
-  if (have[FCM_SECRET]) values[FCM_SECRET] = have[FCM_SECRET];
   return values;
-}
-
-/** The service account file, checked and reduced to one line for the env file. */
-export function readServiceAccount(file: string): string {
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    throw new Error('--fcm-service-account must be a readable Firebase service account JSON file.');
-  }
-  if (!parsed.client_email || !parsed.private_key || !parsed.project_id)
-    throw new Error(
-      '--fcm-service-account needs client_email, private_key and project_id (a Firebase service account key).',
-    );
-  return JSON.stringify(parsed);
 }

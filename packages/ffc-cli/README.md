@@ -40,7 +40,7 @@ bun packages/ffc-cli/src/cli.ts [<command> [options]]
 
 ```
 ffc
-ffc deploy --project-ref <ref> [--name <family name>] [--uploads on|off] [--upload-cap <MB>] [--drizzle <dir>] [--fcm-service-account <path>] [--dry-run] [--yes]
+ffc deploy --project-ref <ref> [--name <family name>] [--uploads on|off] [--upload-cap <MB>] [--drizzle <dir>] [--dry-run] [--yes]
 ffc deploy --server [--domain <host>] [--reach caddy|tunnel|funnel] [--name <family name>] [...]
 ffc deploy --local [--api-url <url>] [--name <family name>] [...]
 ffc local-keys
@@ -52,7 +52,6 @@ ffc local-keys
 - `deploy --local` deploys to the stack that `apps/family-center/scripts/local.sh up` started ([local.md](../../apps/family-center/docs/local.md)). It writes the secrets to `apps/family-center/.local-secrets.env` and restarts `supabase functions serve` with them. If realtime doesn't trust the center's key, it restarts the stack (the data is kept).
 - `--api-url <url>` (with `--local`) replaces `http://127.0.0.1:54321` as the center's address, for phones that reach this computer another way, for example `https://<mac>.<tailnet>.ts.net` from `tailscale serve --bg 54321`. The join links and QR codes carry it. It is `https://host[:port]` with no path.
 - `local-keys` makes the local realtime signing key file, which `local.sh up` calls before it starts the stack.
-- `--fcm-service-account <path>` turns on push from your own center: the Firebase service account key (JSON) is checked, stored in the state file and set as the `FCM_SERVICE_ACCOUNT` function secret. Give it once; a rerun keeps it. Without it the center pushes through the gateway setting (`FAMIC_GATEWAY_URL`), which famic no longer hosts, so closed apps get no push. [deploy.md](../../apps/family-center/docs/deploy.md#push) says where to download the key.
 - `--dry-run` prints each step and its command and changes nothing.
 - `--yes` (with `--project-ref`) answers the Supabase CLI's confirmation for migrations, secrets and functions, for runs with no one at the terminal. Check the `--dry-run` first.
 
@@ -64,26 +63,24 @@ A rerun is safe. Migrations skip what's applied, the center's keys are kept (`.h
 
 The command stops at the first step that fails, prints the reason and the usage, and exits with 1. The messages you're most likely to see:
 
-| Message                                                                        | Fix                                                               |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `Pass exactly one of --project-ref, --server or --local.`                      | Pick one target.                                                  |
-| `--domain goes with --server and is a host name, like family.example.com.`     | Drop the `https://` and any path.                                 |
-| `Install Docker: …`                                                            | Install it, or let the questions install it.                      |
-| `--reach is caddy, tunnel or funnel; tunnel and funnel need --domain.`         | Pass the hostname or `ts.net` name with `--domain`.               |
-| `Port 443 is in use by …: stop it or pick Cloudflare Tunnel, …`                | Stop that program, or pick a tunnel or Funnel.                    |
-| `Realtime refuses the center key. …`                                           | See server.md, Realtime.                                          |
-| `That is not a project ref.`                                                   | Use the 20 lowercase letters from the dashboard URL.              |
-| `--fcm-service-account must be a readable Firebase service account JSON file.` | Check the path and that it is the downloaded key.                 |
-| `--fcm-service-account needs client_email, private_key and project_id (...)`   | Download the key again (see deploy.md, Push).                     |
-| `--api-url goes with --local and looks like https://host[:port], no path.`     | Use it only with `--local`, and drop any path.                    |
-| `--name is 1 to 80 characters.`                                                | Shorten the name.                                                 |
-| `--upload-cap is 1 to 49 (MB).`                                                | Pick a cap in range.                                              |
-| `Install the Supabase CLI: …`                                                  | Install it.                                                       |
-| `The local stack is not running. …`                                            | Run `scripts/local.sh up`.                                        |
-| `Run supabase login, or set SUPABASE_ACCESS_TOKEN, …`                          | Log in, or export a personal access token.                        |
-| `supabase <command> exited with <code>`                                        | Read the Supabase CLI's output above it.                          |
-| `<url>/health does not answer.`                                                | Check the function logs, then rerun.                              |
-| `Reserving the owner invite failed: <status> <body>`                           | A `401` means the functions run with an older setup token; rerun. |
+| Message                                                                    | Fix                                                               |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `Pass exactly one of --project-ref, --server or --local.`                  | Pick one target.                                                  |
+| `--domain goes with --server and is a host name, like family.example.com.` | Drop the `https://` and any path.                                 |
+| `Install Docker: …`                                                        | Install it, or let the questions install it.                      |
+| `--reach is caddy, tunnel or funnel; tunnel and funnel need --domain.`     | Pass the hostname or `ts.net` name with `--domain`.               |
+| `Port 443 is in use by …: stop it or pick Cloudflare Tunnel, …`            | Stop that program, or pick a tunnel or Funnel.                    |
+| `Realtime refuses the center key. …`                                       | See server.md, Realtime.                                          |
+| `That is not a project ref.`                                               | Use the 20 lowercase letters from the dashboard URL.              |
+| `--api-url goes with --local and looks like https://host[:port], no path.` | Use it only with `--local`, and drop any path.                    |
+| `--name is 1 to 80 characters.`                                            | Shorten the name.                                                 |
+| `--upload-cap is 1 to 49 (MB).`                                            | Pick a cap in range.                                              |
+| `Install the Supabase CLI: …`                                              | Install it.                                                       |
+| `The local stack is not running. …`                                        | Run `scripts/local.sh up`.                                        |
+| `Run supabase login, or set SUPABASE_ACCESS_TOKEN, …`                      | Log in, or export a personal access token.                        |
+| `supabase <command> exited with <code>`                                    | Read the Supabase CLI's output above it.                          |
+| `<url>/health does not answer.`                                            | Check the function logs, then rerun.                              |
+| `Reserving the owner invite failed: <status> <body>`                       | A `401` means the functions run with an older setup token; rerun. |
 
 ## Tests
 

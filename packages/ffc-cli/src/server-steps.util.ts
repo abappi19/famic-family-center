@@ -25,7 +25,7 @@ import {
   SUPABASE_DOCKER_REF,
 } from './server-files.util.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
-import { readEnvFile, readServiceAccount, resolveSecrets, writeEnvFile } from './state.util.ts';
+import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
 import { inviteStep, prepareSteps, type Step } from './steps.util.ts';
 
 const FRONT = {
@@ -140,7 +140,6 @@ export function serverSteps(c: Context, log = console.log): Step[] {
       note: `${envFile} and ${c.secretsFile}; values are never printed`,
       run: () => {
         const have = readEnvFile(c.secretsFile);
-        if (c.fcm) have.FCM_SERVICE_ACCOUNT = readServiceAccount(c.fcm);
         values = { ...resolveSecrets(have, c.centerUrl), TRUST_PROXY: trustProxy(c.reach) };
         writeEnvFile(c.secretsFile, values);
 
