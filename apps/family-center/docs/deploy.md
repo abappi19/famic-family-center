@@ -46,7 +46,7 @@ The dry run lists every step and command and changes nothing. The second command
 ## What each step does
 
 1. Checks the Supabase CLI is installed.
-2. Bundles the functions with `build.ts`, one bundle per API path.
+2. Bundles the functions with `build.ts`: `api`, which serves every path, and one older function per API path, kept for apps that saved the `/functions/v1` address.
 3. Copies the config, the functions and both sets of migrations to a temp folder, which the Supabase CLI runs in.
 4. Links the project (`supabase link`). With `--local`, checks the stack is running.
 5. Pushes the migrations (`supabase db push --include-all --remote`): the app's SQL first, then the family center's own (extensions, realtime policies, the cron jobs, the Data API lockdown).
@@ -67,14 +67,16 @@ A rerun updates the functions and migrations and keeps the center's keys, so pho
 
 Set as function secrets from `packages/ffc-cli/src/secrets.const.ts`, one line each.
 
-| Name                    | What it is                                                                                                                                                                                        | Rotated on redeploy |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `FAMIC_CENTER_KEY`      | Ed25519 seed (base64url). Signs the center's descriptor.                                                                                                                                          | no                  |
-| `FAMIC_REALTIME_JWK`    | ES256 private JWK. Signs realtime tokens.                                                                                                                                                         | no                  |
-| `FAMIC_CRON_SECRET`     | Bearer token the cron job sends to `/internal/retention`.                                                                                                                                         | no                  |
-| `FAMIC_SETUP_TOKEN`     | One-time token the command uses to reserve the owner invite.                                                                                                                                      | yes                 |
-| `FAMIC_PUBLIC_URL`      | The API address devices use, `https://<ref>.supabase.co/functions/v1`.                                                                                                                            | yes                 |
-| `FAMIC_FUNCTION_REGION` | The project's region (`us-east-2`), read from the Management API. The descriptor publishes it as `endpoints.region`, and devices send it as `x-region` so the functions run next to the database. | yes                 |
+| Name                    | What it is                                                                                                                                                                                                                                           | Rotated on redeploy |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `FAMIC_CENTER_KEY`      | Ed25519 seed (base64url). Signs the center's descriptor.                                                                                                                                                                                             | no                  |
+| `FAMIC_REALTIME_JWK`    | ES256 private JWK. Signs realtime tokens.                                                                                                                                                                                                            | no                  |
+| `FAMIC_CRON_SECRET`     | Bearer token the cron job sends to `/internal/retention`.                                                                                                                                                                                            | no                  |
+| `FAMIC_SETUP_TOKEN`     | One-time token the command uses to reserve the owner invite.                                                                                                                                                                                         | yes                 |
+| `FAMIC_PUBLIC_URL`      | `https://<ref>.supabase.co/functions/v1`. The descriptor gives devices `<this>/api`, the function that serves every path.                                                                                                                            | yes                 |
+| `FAMIC_FUNCTION_REGION` | The project's region (`us-east-2`), read from the Management API. The descriptor publishes it as `endpoints.region`, and devices send it as `x-region` so the functions run next to the database.                                                    | yes                 |
+| `DATABASE_URL`          | The project's transaction pooler (port 6543), read from the Management API with the database password. Function instances share its connections. Set only when the password is known; without it the functions use Supabase's own `SUPABASE_DB_URL`. | yes                 |
+| `DATABASE_SSL`          | `true`, with `DATABASE_URL`: the pooler is reached over TLS.                                                                                                                                                                                         | yes                 |
 
 ## Push
 

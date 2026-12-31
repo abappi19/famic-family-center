@@ -10,6 +10,9 @@ Connected to: [@famic/center](../../../packages/center/notes/center.md) (the cod
 - [x] One Edge Function per API path (auth, devices, envelopes, families, invites, attachments,
       gifs, link previews, calls, sharing, me, users, admin, health, the descriptor), bundled by
       `build.ts`
+- [x] `api`, one function with every route: the descriptor's `endpoints.api` is
+      `<url>/functions/v1/api`, so an app warms one function. The one-path functions stay for apps
+      that saved `<url>/functions/v1`
 - [x] A local stack on the Mac: `scripts/local.sh up` starts Supabase on Podman and serves the
       functions; `down` stops them and keeps the data ([local.md](../docs/local.md))
 - [x] A smoke check over HTTP against a running local center, owner invite included

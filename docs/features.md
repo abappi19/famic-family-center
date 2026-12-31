@@ -22,7 +22,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## The descriptor
 
 - [x] A signed descriptor at `/.well-known/famic-center` (also `/famic-center`, for hosts that can't serve a dot path) with the center id, public key, API and realtime addresses ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
-- [x] Capabilities listed in it: `push:gateway`, `calls:turn`, `attachments`, `gifs`, `linkPreviews` ([center notes](../packages/center/notes/center.md#the-descriptor))
+- [x] Capabilities listed in it: `push:gateway`, `calls:turn`, `attachments`, `gifs`, `linkPreviews`, `directory`, `envelopes:ack` ([center notes](../packages/center/notes/center.md#the-descriptor))
 - [x] Sign-up mode (`open` or `invite`), single or multi family, the minimum client version, the protocol range and the upload limit ([center notes](../packages/center/notes/center.md#the-descriptor))
 - [x] The Google client IDs it accepts, left out when Google sign-in is off ([center notes](../packages/center/notes/center.md#google-sign-in))
 - [x] The Supabase region, which devices send as `x-region` so each function runs next to the database ([deploy guide](../apps/family-center/docs/deploy.md), [ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
@@ -45,6 +45,7 @@ Each line links to where it is written up. The per-package notes hold the detail
 - [x] Register a device with its public keys and prekeys; replace the signed prekey ([center notes](../packages/center/notes/center.md))
 - [x] Rename a device, store its details, and set its push token ([center notes](../packages/center/notes/center.md))
 - [x] A directory of members with key bundles and avatars ([center notes](../packages/center/notes/center.md))
+- [x] `GET /v1/directory`: the family list, the active family's members and its devices in one request ([center notes](../packages/center/notes/center.md#speed-on-supabase))
 - [x] Link a browser: a request the phone approves, followed over events ([center notes](../packages/center/notes/center.md))
 - [x] A family's device list for admins and members ([center notes](../packages/center/notes/center.md))
 
@@ -67,7 +68,8 @@ Each line links to where it is written up. The per-package notes hold the detail
 
 - [x] Encrypted envelopes: send, fetch, count and acknowledge. The center can't read them ([ARCHITECTURE](../ARCHITECTURE.md#what-a-family-center-is))
 - [x] Attachments encrypted by the sender, within the upload cap ([center notes](../packages/center/notes/center.md))
-- [x] A realtime token and channel; realtime only nudges a device to fetch ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
+- [x] A realtime token (valid for an hour) and channel; realtime only nudges a device to fetch ([ARCHITECTURE](../ARCHITECTURE.md#how-a-device-reaches-a-center))
+- [x] `POST /envelopes/pull { ack }` acknowledges and returns the next page in one request, and `POST /envelopes` takes an `ack` list, so a delivered receipt carries the ack ([center notes](../packages/center/notes/center.md#speed-on-supabase))
 - [x] `GET /calls/ice-servers` gives a member the ICE servers for a call: Cloudflare's public STUN, plus a 12-hour TURN login when the center runs coturn ([center notes](../packages/center/notes/center.md))
 - [x] `ffc deploy --server` runs coturn beside Caddy for calls, and the TURN ports are open ([ffc](../packages/ffc-cli/README.md))
 - [x] Typing and "has this chat open" hints, passed to open sockets of family members and never stored ([center notes](../packages/center/notes/center.md))
@@ -86,8 +88,17 @@ Each line links to where it is written up. The per-package notes hold the detail
 ## Cleanup jobs
 
 - [x] `famic-purge` every minute: old unfinished sessions, expired invites and link requests, finished rate-limit rows, last-seen rows older than 30 days, and realtime device messages older than 5 minutes ([center notes](../packages/center/notes/center.md#cleanup-jobs))
+- [x] `famic-trim-cron-log` daily at 03:15: keeps one day of pg_cron's run log ([center notes](../packages/center/notes/center.md#cleanup-jobs))
 - [x] `famic-retention` daily at 03:30: envelopes nobody collected after the `retentionDays` setting (7 by default), attachments after 30 days, applied sync ops after 30 days ([center notes](../packages/center/notes/center.md#cleanup-jobs))
 - [x] The owner's "retention days" setting sets how long undelivered envelopes are kept; the "maximum members" setting makes a full family answer 403 `family-full` ([center notes](../packages/center/notes/center.md#cleanup-jobs))
+
+## Speed on Supabase
+
+- [x] One `api` function serves every path, so an app warms one function instead of four or five; the 18 one-path functions stay for apps that saved the old address ([Supabase host notes](../apps/family-center/notes/README.md))
+- [x] At most two database connections per function instance, closed after 20 idle seconds, and `ffc` points the functions at the project's transaction pooler ([deploy guide](../apps/family-center/docs/deploy.md#secrets))
+- [x] A read reuses the session it checked for 30 seconds; a write always checks it again ([center notes](../packages/center/notes/center.md#speed-on-supabase))
+- [x] A send's realtime messages go out in one statement, and the waiting cap is counted at most once a minute per device ([center notes](../packages/center/notes/center.md#speed-on-supabase))
+- [x] Rate-limit counters in an unlogged table, and indexes on the foreign keys that device and account removal go through ([center notes](../packages/center/notes/center.md#speed-on-supabase))
 
 ## Admin
 
