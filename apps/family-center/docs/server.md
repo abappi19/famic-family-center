@@ -73,16 +73,16 @@ A server with less than 1.5 GB of memory (a $5 VPS has 512 MB) gets the lite cen
 
 `install.sh` decides before it downloads anything: under 1.5 GB of memory on Linux (x64 or arm64) it fetches the newest lite release (`famic-center-lite-<version>-linux-<arch>.tar.gz`, with `ffc.js` and the program, checked against its `.sha256`) into `~/famic-center/lite/releases/<version>`. `FFC_LITE=1` or `FFC_LITE=0` before `bash` overrides that, and a server that already runs one edition keeps it. `ffc deploy --server --edition lite|full` does the same for scripts. The full stack is refused below 1 GB.
 
-Lite needs Ubuntu or Debian with systemd and sudo, a public IP (Caddy gets the certificate, so there's no tunnel or Funnel), about 1 GB of free disk, and the same firewall ports: TCP 80 and 443, TCP and UDP 3478, UDP 49160-49200.
+Lite needs Ubuntu or Debian with systemd and sudo and about 1 GB of free disk. It is reached the same three ways as the full stack. With a public IP, Caddy gets the certificate, and the firewall ports are TCP 80 and 443, TCP and UDP 3478, UDP 49160-49200. Behind a router, pick Cloudflare Tunnel (cloudflared runs as the `famic-cloudflared` service, with its token in `~/famic-center/lite/cloudflared.env`) or Tailscale Funnel (pointed at `127.0.0.1:8787`). Those two install neither Caddy nor coturn, and calls connect directly, with no relay.
 
 What `ffc` does on a lite server:
 
-1. Installs `postgresql`, `caddy` and `coturn` with apt.
+1. Installs `postgresql` with apt, and `caddy` and `coturn` too when Caddy is the way in.
 2. Adds a 512 MB swap file with `vm.swappiness=10` when the server has no swap, and asks whether to turn off snapd and the SSM agent, which free about 40 MB on a cloud image. Without a terminal, `--yes` turns them off.
 3. Makes the center's keys and a database password once and keeps them in `~/famic-center/lite/center.env`, readable only by you.
 4. Sets Postgres small (`shared_buffers=16MB`, 10 connections, localhost only) in `/etc/postgresql/<version>/main/conf.d/famic.conf`, and makes the `famic` role and database.
 5. Reads `lite.json` from the `lite-latest` release, downloads the program for this architecture and checks its sha256.
-6. Writes `/etc/caddy/Caddyfile` (your domain, passed to `127.0.0.1:8787`), `/etc/turnserver.conf` (the TURN secret, the public and private address it found), and the systemd units `famic-center.service` and `famic-center-backup.timer`.
+6. With Caddy, writes `/etc/caddy/Caddyfile` (your domain, passed to `127.0.0.1:8787`) and `/etc/turnserver.conf` (the TURN secret, the public and private address it found). With a tunnel, writes the token and `famic-cloudflared.service`. Always writes the systemd units `famic-center.service` and `famic-center-backup.timer`.
 7. Points `~/famic-center/lite/current` at the release, restarts the center and waits up to 30 seconds for `/health`. The center runs the database migrations itself when it starts.
 8. Reserves the owner invite, as every target does.
 
