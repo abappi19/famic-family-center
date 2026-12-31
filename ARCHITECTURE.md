@@ -22,7 +22,7 @@ The same routes serve every host. What changes per host is a driver: where files
 ## How a device reaches a center
 
 1. The owner's invite is a link: `https://famic.axonpack.dev/join?f=<code>&i=<invite>`. `f` is the center's API URL in base64url, `i` the invite (`joinUrl` in `packages/shared/src/center/join-link.util.ts`).
-2. The device reads `GET <api>/.well-known/famic-center`, the signed descriptor. It holds `endpoints.api` (HTTPS) and `endpoints.realtime` (`ws`, or `supabase` with its anon key). The signature is Ed25519 over the canonical JSON of the rest, with the center's own key.
+2. The device reads `GET <api>/.well-known/famic-center`, the signed descriptor. It holds `endpoints.api` (HTTPS) and `endpoints.realtime` (`ws`, or `supabase` with its anon key). The signature is Ed25519 over the canonical JSON of the rest, with the center's own key. On a Supabase project it also holds `endpoints.region`, the region the database is in; devices send it as the `x-region` header so each function runs in that region instead of the one nearest the caller.
 3. Realtime only nudges a device to fetch. The center signs a short-lived ES256 token for it.
 4. Push goes through FCM directly, or through a gateway the center registers with.
 

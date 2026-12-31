@@ -32,6 +32,8 @@ const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
 export const endpoints: CenterEndpoints = {
   api,
   realtime: { kind: 'supabase', url: publicOrigin, anonKey: env('SUPABASE_ANON_KEY') ?? '' },
+  // The project's region, set by the deploy CLI on a Supabase project.
+  region: env('FAMIC_FUNCTION_REGION'),
 };
 
 const fcmAccount = env('FCM_SERVICE_ACCOUNT');

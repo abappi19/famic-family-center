@@ -13,7 +13,11 @@ export type CenterDescriptor = {
   centerId: string;
   /** Ed25519 public key, base64url. */
   publicKey: string;
-  endpoints: { api: string; realtime: RealtimeEndpoint };
+  /**
+   * `region`: on a Supabase project, the region its database is in. Clients send it as the
+   * `x-region` header so each function runs next to the database. Unset elsewhere.
+   */
+  endpoints: { api: string; realtime: RealtimeEndpoint; region?: string };
   name: string;
   icon: string | null;
   accent: string;

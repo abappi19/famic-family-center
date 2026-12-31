@@ -22,7 +22,8 @@ export const adminCors = new Elysia({ name: 'admin-cors' }).onRequest(({ request
   if (request.method === 'OPTIONS') {
     if (allowed) {
       headers['access-control-allow-methods'] = 'GET, POST, PATCH, DELETE';
-      headers['access-control-allow-headers'] = 'authorization, content-type, x-famic-admin';
+      headers['access-control-allow-headers'] =
+        'authorization, content-type, x-famic-admin, x-region';
       headers['access-control-max-age'] = '86400';
     }
     return new Response(null, { status: 204, headers });
