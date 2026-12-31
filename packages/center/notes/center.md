@@ -10,17 +10,27 @@ centers), the web console,
 - [x] A signed descriptor at `/.well-known/famic-center` with the API and realtime addresses
 - [x] Accounts: sign up, sign in, sign out, password change, phone number, avatar, export, a
       backup key, your own sharing policy
+- [x] Google sign-in: `POST /auth/google` creates the member from a Google ID token, and
+      `PUT /me/google` links Google to a password account. Off until famic's client ID is set
 - [x] Devices: register, keys and prekeys, push token, name, details, and the user directory with
       key bundles and avatars
-- [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery or after the
-      retention days
+- [x] Encrypted envelopes: send, fetch, count and acknowledge; deleted after delivery, or when an
+      undelivered one is older than the `retentionDays` setting (1 to 365, 7 by default)
+- [x] Member limit: a family with the `maxMembers` setting's number of active members (50 by
+      default, 1 to 500) refuses another through an invite, an approval or a locked invite, with
+      403 `family-full`; waiting members don't count
 - [x] Live updates: a realtime token and channel, presence and last seen
-- [x] Families: the one family, members and roles, invites (single use, a week), the owner
-      handover, relationships, family devices, and a sync feed
+- [x] Families: the one family, members and roles, invites (single use, a week, optionally locked
+      to an email), the owner handover, relationships, family devices, and a sync feed
 - [x] Attachments: encrypted uploads and downloads, within the center's upload cap
 - [x] GIF search and link previews, both through the center
+- [x] Calls: `GET /calls/ice-servers` gives a signed-in member the ICE servers for a call. With
+      `FAMIC_TURN_SECRET` set (a server with Caddy, where `ffc` runs coturn beside the stack) it
+      adds a TURN login for `turn:<host>:3478` over UDP and TCP, valid 12 hours, and the descriptor
+      lists `calls:turn`. Without it, Cloudflare's public STUN server only. 10 a minute per device
 - [x] Sharing: policies, access, birthdates and link requests
-- [x] Push to the phones, through FCM directly or a gateway
+- [x] Push without Firebase: each device registers its push gateway and a sealed handle, and the
+      center asks that gateway to wake it, with no text; a dead handle is dropped
 - [x] Admin API: setup, claim, operator session, settings, health, usage, audit, meta, the owner
       invite and gateway registration
 - [x] Expenses and todos routes (kept; the phones now hold these and share them as encrypted
@@ -28,17 +38,111 @@ centers), the web console,
 - [x] Rate limits counted in Postgres on every host, with lockouts for sign-in, invite and
       operator password guessing
 - [x] Drivers per host: files (local, storage, none), key-value (memory, Postgres), publish (Bun,
-      realtime, none), push (FCM, gateway), image (Bun, passthrough)
+      realtime, none), push (wake through the device's gateway), image (Bun, passthrough)
 - [ ] Planned: admin by role on the member's session, owner-only admin grants, and no slug route
       (famic-experience plan, P4); then the operator token and its tables go (famic-experience plan, P8)
-- [ ] Planned: direct FCM push on the Supabase host when the service account is set
-      (famic-experience plan, P2)
 
 ## How it works
 
 The same routes serve both hosts. What differs per host is a driver: where files go, how a
-message is published to the phones, how push leaves. The center never sees message text, and
-push text names people and the family, never what anyone wrote.
+message is published to the phones. The center never sees message text, and a push carries none.
+
+## Push
+
+A center holds no Firebase key and never calls FCM. A device seals its FCM token at famic's push
+gateway (a stateless Worker in the famic repo) and registers `{ gateway, handle }` with
+`PUT /devices/:id/push-token`; the center stores `<gateway>#<handle>` in `devices.push_token`. To
+wake it, the center posts `{ handle }` to `<gateway>/wake` (`drivers/push/wake-push.driver.ts`).
+The gateway sends a data-only push, and the app pulls and shows the notification itself.
+
+- Who gets a wake is the push mode rule in `services/push/push-message.util.ts`: a batch marked
+  `wake` (sharing requests, calls) wakes every phone in every mode; otherwise Off gets nothing,
+  Show wakes on `notify`, Hide on a hint that would show. Browsers never get `wake` batches or
+  their own sends.
+- One retry after a second for a network error or a 5xx; a 4xx is final. 410 means the token is
+  dead, so the registration is cleared.
+- The gateway must be `https` with a public host name (no IP literal, localhost, port or
+  credentials), since the center fetches it.
+- An older app that still sends `pushToken` (a raw FCM token) gets 200 and nothing stored, so it
+  gets no push while closed. Rows from before still holding a raw token are never sent to.
+- The wire types are `packages/shared/src/center/push-gateway.type.ts`, a contract copy.
+
+## The descriptor
+
+`GET /.well-known/famic-center` (and `/famic-center`, for a host whose function names can't start
+with a dot) returns one signed document. The signature is Ed25519 over its canonical JSON.
+
+- `capabilities` lists what the owner has on: `push:gateway`, `attachments`, `gifs` (a key is set)
+  and `linkPreviews`.
+- `signup` (`open` or `invite`), `families` (`single` or `multi`), `protocol` (`min` and `max`),
+  `minClientVersion` and `limits.maxUploadBytes`.
+- `endpoints.region` on a Supabase project: the database's region. Devices send it back as
+  `x-region`, so each function runs next to the database.
+- `googleClientIds` when Google sign-in is on.
+
+A client older than `minClientVersion` gets a 426.
+
+## Cleanup jobs
+
+Two `pg_cron` jobs run on the Supabase host (`famic.purge` and `famic.ping_retention`):
+
+- `famic-purge`, every minute: deletes unfinished sessions older than 10 minutes, expired invites
+  and link requests, finished rate-limit rows, last-seen rows older than 30 days, and the realtime
+  device messages older than 5 minutes.
+- `famic-retention`, daily at 03:30: calls `POST /internal/retention` with the cron secret. The
+  pass deletes envelopes nobody collected after 7 days, attachments after 30 days and applied sync
+  ops after 30 days, and logs the run for the admin health page. Without the secret the route
+  answers 404.
+
+The owner's `retentionDays` and `maxMembers` settings can be saved but nothing reads them yet: the
+windows above are fixed.
+
+## Google sign-in
+
+The app gets a Google ID token from Android's Credential Manager and sends it to the center, which
+checks it offline against Google's published keys (`src/services/google-token.service.ts`, sharing
+the key cache in `jwks.service.ts` with the phone check). The token must:
+
+- be signed RS256 by a current Google key;
+- have an `aud` in the accepted client IDs and an `iss` of `https://accounts.google.com` or
+  `accounts.google.com`;
+- be unexpired and issued no more than 10 minutes ago;
+- carry `email_verified: true`;
+- carry the nonce `famic1.<centerId>.<random>` with this center's id.
+
+Every center accepts the same client ID, so without the nonce a token sent to one center would
+work at another. A center refuses a nonce that names a different center and remembers each nonce
+it accepts for 10 minutes, through the kv driver, so a token works once. The app asks Google for a
+fresh token on every call.
+
+The accepted client IDs are `GOOGLE_CLIENT_ID` in `firebase-token.service.ts`, famic's Web client
+in the `famic-app` project (`507300163467-70au93aqg160mvihnav2kvpqn5oul5bn.apps.googleusercontent.com`,
+public, not a secret). A fork with its own client sets `GOOGLE_CLIENT_IDS` (comma-separated)
+instead. `GOOGLE_CLIENT_IDS=,` (an empty list) turns Google sign-in off: it answers 403, and the
+descriptor leaves out `googleClientIds`.
+
+- `POST /auth/google { idToken, invite?, adult?, policyVersion? }` returns `{ token, user }`. The
+  member is found by the Google account's `sub`, never by email. With no member yet, one is made
+  from the token: its full name, the email, and a random username nobody sees or types. Making one
+  follows the center's sign-up setting: on an invite-only center it needs a live invite, and an
+  invite locked to an email counts only for that email.
+- `PUT /me/google { idToken }` links Google to the signed-in account and returns `{ user }`. 409
+  when another account here has that Google account or its email, without saying which. There's no
+  unlink.
+- `POST /families/:id/invites { email? }` locks the invite to that email (stored lowercase; the
+  admin sees it in the invite list). The preview says only `emailLocked: true`. The Google account
+  with that email joins at once, as an active member, with no approval. Any other account gets 403
+  with `code: 'invite-email'` before the invite is used, so the invite stays live and the 403 doesn't
+  count toward the invite lockouts.
+
+- `DELETE /me { password?, idToken? }` takes a fresh Google ID token, with the same checks, in
+  place of the password. A Google member has no password, so only the token deletes their account;
+  it must come from the Google account linked here. A bad token is a 403, not a 401, so the app
+  doesn't take it as a signed-out session. Password members can still use the password.
+
+The center stores the `sub` and email only for members who use Google, and an invite's address
+until it's used, revoked or expired. `/me` and the export show your own email. Other members never
+see it. Deleting the account clears both.
 
 ## Rate limits
 
@@ -54,7 +158,10 @@ setup token) or a 404 (an invite code nobody holds). Once it fills, the route re
 username or the whole center until the window ends, even when the right password comes in. Sign-in
 locks a username after 5 failures in 15 minutes and after 20 in a day. Each address gets 20 failed
 sign-ins in 15 minutes, and the center as a whole gets 100 an hour, so a botnet spread over many
-addresses gains nothing. An address gets 10 invite misses an hour, and the center gets 100. The
+addresses gains nothing. An address gets 10 invite misses an hour, and the center gets 100. Google
+sign-in is 20 a minute per address, and 20 bad tokens in 15 minutes lock the address. It has no
+per-account or center-wide lock: a Google token can't be guessed, and a center-wide lock would let
+anyone turn Google sign-in off for everyone. Linking Google is 5 a minute per user. The
 operator password locks after 5 failures in 15 minutes per address, 20 an hour center-wide and 50 a
 day. A wake push past 20 in 10 minutes from one sender is sent without the wake.
 

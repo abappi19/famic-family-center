@@ -1,6 +1,6 @@
 import type { JsonWebKey } from 'node:crypto';
 
-import type { createPush } from '../services/push/create-push.service';
+import type { PushBatch, PushNotice } from '../services/push/push-message.util';
 
 /** Encrypted blobs: attachments at the top level, avatars under `avatars/`. */
 export type FilesDriver = {
@@ -21,8 +21,13 @@ export type FilesDriver = {
  */
 export type PublishDriver = { publish(topic: string, message: object): unknown };
 
-/** Pushes to devices that have no open connection. Never throws. */
-export type PushDriver = ReturnType<typeof createPush>;
+/** Wakes devices that have no open connection. Never throws: a failed push must not fail a send. */
+export type PushDriver = {
+  /** A family event: wakes every device of these users that hasn't turned pushes off. */
+  notice(userIds: string[], notice: PushNotice): Promise<void>;
+  /** An envelope batch: wakes the devices whose push mode wants it. */
+  notify(deviceIds: string[], batch: PushBatch): Promise<void>;
+};
 
 /** One counter in a batch: `by` 1 spends from it, 0 only reads it. */
 export type KvHit = { key: string; windowMs: number; by: 0 | 1 };

@@ -5,6 +5,7 @@ import { CENTER_VERSION, PROTOCOL } from '../consts/center.const';
 import { drivers } from '../drivers';
 import { capabilitiesOf } from './center-capabilities.service';
 import { loadSettings } from './center-settings.service';
+import { googleClientIds } from './google-token.service';
 
 export type CenterEndpoints = CenterDescriptor['endpoints'];
 
@@ -27,6 +28,7 @@ export async function centerDescriptor(
   const key = drivers().keys.center();
   if (!key) return null;
   const settings = await loadSettings();
+  const googleIds = googleClientIds();
   if (
     signed?.settings === settings &&
     signed.endpoints === endpoints &&
@@ -49,6 +51,7 @@ export async function centerDescriptor(
     signup: settings.signup,
     capabilities: capabilitiesOf(settings),
     limits: { maxUploadBytes: settings.maxUploadBytes },
+    googleClientIds: googleIds.length ? googleIds : undefined,
     issuedAt: new Date(now).toISOString(),
   };
   const descriptor = { ...unsigned, signature: key.sign(descriptorSigningInput(unsigned)) };

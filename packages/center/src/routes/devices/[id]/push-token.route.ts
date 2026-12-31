@@ -11,7 +11,7 @@ export const pushTokenRoute = new Elysia({ prefix: '/push-token' })
     '/',
     async ({ params, deviceId, body }) => {
       const id = requireOwnDevice((params as { id: string }).id, deviceId);
-      await setPushToken(id, body.pushToken, body.pushMode);
+      await setPushToken(id, body.push, body.pushMode);
       return { ok: true };
     },
     { body: pushTokenBody },

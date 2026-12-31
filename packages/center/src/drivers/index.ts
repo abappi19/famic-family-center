@@ -9,7 +9,7 @@ let fillDefaults: FillDefaults | null = null;
 
 /**
  * Registered by `drivers/defaults.ts`, which `app.ts` imports. Kept out of this module so a bundle
- * of one service, whose entry sets every driver itself, never pulls in the default drivers (FCM).
+ * of one service, whose entry sets every driver itself, never pulls in the default drivers.
  */
 export function setDefaultDrivers(fill: FillDefaults) {
   fillDefaults = fill;

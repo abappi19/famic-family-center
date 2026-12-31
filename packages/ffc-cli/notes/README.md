@@ -12,8 +12,6 @@ note (the owner scans that link).
 - [x] `ffc deploy --local` deploys to the local stack and restarts the functions with its secrets
 - [x] `ffc local-keys` makes the local realtime signing key
 - [x] `--name`, `--uploads`, `--upload-cap`, `--drizzle` and `--dry-run`
-- [x] `--fcm-service-account` checks the Firebase key and sets it as a function secret, for push
-      from your own center
 - [x] Ends by reserving the owner invite and printing a QR code and the join link; says so when a
       family already exists
 - [x] A rerun is safe: migrations skip what's applied and the keys are kept

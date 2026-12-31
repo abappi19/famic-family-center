@@ -100,7 +100,7 @@ serve([
     auth: true,
     body: pushTokenBody,
     handle: async ({ auth, params, body }) => {
-      await setPushToken(requireOwnDevice(params.id, auth.deviceId), body.pushToken, body.pushMode);
+      await setPushToken(requireOwnDevice(params.id, auth.deviceId), body.push, body.pushMode);
       return { ok: true };
     },
   }),

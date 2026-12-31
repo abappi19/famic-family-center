@@ -72,7 +72,7 @@ export async function announceFamilyChange(method: string, path: string, statusC
   );
 }
 
-export type MemberEvent = 'requested' | 'approved' | 'declined' | 'removed' | 'left';
+export type MemberEvent = 'requested' | 'joined' | 'approved' | 'declined' | 'removed' | 'left';
 
 async function members(familyId: string, admins = false) {
   const rows = await db
@@ -124,6 +124,12 @@ export async function announceMemberEvent(
         return await Promise.all([
           announceFamilyChange('POST', `/families/${familyId}`, 200),
           send(await members(familyId, true), `${user} asked to join the family`),
+        ]);
+      case 'joined':
+        // From an invite locked to their email: in at once, with no admin to approve.
+        return await Promise.all([
+          announceFamilyChange('POST', `/families/${familyId}`, 200),
+          send(await others(), `${user} joined the family`),
         ]);
       case 'approved':
         return await Promise.all([

@@ -4,14 +4,27 @@ import { db } from '../db/client';
 import { envelopes, syncAppliedOps } from '../db/schema';
 import { audit } from './admin/audit.service';
 import { purgeExpiredAttachments } from './attachment.service';
+import {
+  DEFAULT_RETENTION_DAYS,
+  MAX_RETENTION_DAYS,
+  MIN_RETENTION_DAYS,
+} from '../consts/retention.const';
+import { loadSettings } from './center-settings.service';
 
-export const ENVELOPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const ENVELOPE_TTL_MS = DEFAULT_RETENTION_DAYS * DAY_MS;
+
+/** How long an undelivered envelope waits, from the owner's setting. */
+export async function envelopeTtlMs() {
+  const days = (await loadSettings()).retentionDays ?? DEFAULT_RETENTION_DAYS;
+  return Math.min(Math.max(days, MIN_RETENTION_DAYS), MAX_RETENTION_DAYS) * DAY_MS;
+}
 
 /** Envelopes a device never collected. Collected ones are already gone, deleted on acknowledge. */
 export async function purgeExpiredEnvelopes(now = Date.now()): Promise<number> {
   const deleted = await db
     .delete(envelopes)
-    .where(lt(envelopes.createdAt, new Date(now - ENVELOPE_TTL_MS)))
+    .where(lt(envelopes.createdAt, new Date(now - (await envelopeTtlMs()))))
     .returning({ id: envelopes.id });
   return deleted.length;
 }

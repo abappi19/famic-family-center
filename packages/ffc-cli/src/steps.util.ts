@@ -14,10 +14,10 @@ import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { restartLocalServe } from './local-serve.util.ts';
 import { printOwnerInvite, reserveOwnerInvite, waitForHealth } from './owner-invite.util.ts';
 import { type Cmd, output, supabase } from './run.util.ts';
-import { FCM_SECRET, SECRETS, SETUP_TOKEN, trustProxy } from './secrets.const.ts';
+import { SECRETS, SETUP_TOKEN, trustProxy } from './secrets.const.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
 import { stage } from './stage.util.ts';
-import { readEnvFile, readServiceAccount, resolveSecrets, writeEnvFile } from './state.util.ts';
+import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
 
 export type Step = { title: string; cmd?: Cmd; note?: string; run: () => void | Promise<void> };
 
@@ -44,7 +44,7 @@ export function deploySteps(c: Context, log = console.log): Step[] {
     };
   let values: Record<string, string> = {};
   let keyChanged = false;
-  const secretNames = [...SECRETS.map((s) => s.name), ...(c.fcm ? [FCM_SECRET] : [])].join(', ');
+  const secretNames = SECRETS.map((s) => s.name).join(', ');
   const steps: Step[] = [];
   const add = (s: Step) => steps.push(s);
 
@@ -94,8 +94,6 @@ export function deploySteps(c: Context, log = console.log): Step[] {
     note: 'values are never printed',
     run: async () => {
       const have = readEnvFile(c.secretsFile);
-      // Given once: the state file keeps it for every rerun.
-      if (c.fcm) have[FCM_SECRET] = readServiceAccount(c.fcm);
       if (!c.local) {
         const out =
           spawnSync('supabase', ['secrets', 'list', '--workdir', c.staged], {

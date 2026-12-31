@@ -12,6 +12,7 @@ import {
 } from '../db/schema';
 import { ageBandOf, hasChildRole } from './birthdate.service';
 import { followFamilyName, loadSettings } from './center-settings.service';
+import { assertFamilyHasRoom } from './family-capacity.service';
 import { requireMember } from './family-access.service';
 import { forgetMember } from './relationship.service';
 import { status } from '../utils/http-error.util';
@@ -127,7 +128,21 @@ export async function requestToJoin(familyId: string, userId: string) {
     .onConflictDoNothing();
 }
 
+/** From an invite locked to the person's email: the admin already picked them, so no approval. */
+export async function joinActive(familyId: string, userId: string) {
+  await assertNoOtherFamily(userId, familyId);
+  await assertFamilyHasRoom(familyId);
+  await db
+    .insert(familyMembers)
+    .values({ familyId, userId, role: 'member', status: 'active' })
+    .onConflictDoUpdate({
+      target: [familyMembers.familyId, familyMembers.userId],
+      set: { status: 'active', joinedAt: new Date() },
+    });
+}
+
 export async function approveMember(familyId: string, userId: string) {
+  await assertFamilyHasRoom(familyId);
   const updated = await db
     .update(familyMembers)
     .set({ status: 'active', joinedAt: new Date() })

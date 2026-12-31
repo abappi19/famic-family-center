@@ -21,8 +21,9 @@ import { removeAvatar } from './avatar.service';
 import { ageBandOf } from './birthdate.service';
 import { closeDeviceSockets } from './delivery.service';
 import { memberCount } from './family.service';
+import { verifyGoogleToken } from './google-token.service';
 import { verifyPassword } from './password.service';
-import { status } from '../utils/http-error.util';
+import { HttpError, status } from '../utils/http-error.util';
 
 export const FORMER_MEMBER = 'Former member';
 
@@ -76,6 +77,9 @@ export async function deleteAccount(userId: string) {
         avatar: 0,
         phone: null,
         phoneVerifiedAt: null,
+        googleSub: null,
+        email: null,
+        emailVerifiedAt: null,
         // Not a valid hash, so nothing can ever sign in as this row.
         passwordHash: '!',
       })
@@ -84,13 +88,29 @@ export async function deleteAccount(userId: string) {
   for (const { id } of gone) closeDeviceSockets(id);
 }
 
-/** `DELETE /me`: asks for the password again, so a stolen unlocked phone can't delete in one tap. */
-export async function deleteOwnAccount(userId: string, password: string) {
+/**
+ * `DELETE /me`: asks for the password again, or a fresh Google ID token from the member's own Google
+ * account, so a stolen unlocked phone can't delete in one tap. A Google member has no password, so
+ * only the token works for them.
+ */
+export async function deleteOwnAccount(
+  userId: string,
+  proof: { password?: string; idToken?: string },
+) {
   // Like leaving the family: a parent removes a child under 13.
   if ((await ageBandOf(userId)) === 'under13')
     throw status(403, { error: 'Ask a parent to remove you' });
   const [row] = await db.select().from(users).where(eq(users.id, userId));
-  if (!(await verifyPassword(password, row!.passwordHash))) {
+  if (proof.idToken) {
+    // 403, not 401, for a bad token too: clients treat 401 as a dead session and sign out.
+    const google = await verifyGoogleToken(proof.idToken).catch((error: unknown) => {
+      throw error instanceof HttpError && error.status === 401
+        ? status(403, { error: 'That Google sign-in did not check out. Try again.' })
+        : error;
+    });
+    if (!row!.googleSub || google.sub !== row!.googleSub)
+      throw status(403, { error: 'That’s not the Google account on this account' });
+  } else if (!(await verifyPassword(proof.password ?? '', row!.passwordHash))) {
     // 403, not 401: clients treat 401 as a dead session and sign out.
     throw status(403, { error: 'Wrong password' });
   }
@@ -108,6 +128,8 @@ export async function exportAccount(userId: string) {
       avatarHash: users.avatarHash,
       phone: users.phone,
       phoneVerifiedAt: users.phoneVerifiedAt,
+      email: users.email,
+      emailVerifiedAt: users.emailVerifiedAt,
       createdAt: users.createdAt,
     })
     .from(users)

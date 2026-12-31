@@ -4,6 +4,7 @@ import { descriptorSigningInput, type CenterDescriptor } from '@famic/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { centerKeyFrom } from '../drivers/keys/env-keys.driver';
+import { GOOGLE_CLIENT_ID } from '../services/firebase-token.service';
 import { call, joinFamily, registerDevice, signUp } from './api.fixture';
 import { verifies } from './center.fixture';
 
@@ -45,6 +46,33 @@ describe('center descriptor, envelope count and deep health', () => {
     const second = (await call('GET', '/.well-known/famic-center')).body as CenterDescriptor;
     expect(second.issuedAt).toBe(first.issuedAt);
     expect(second.signature).toBe(first.signature);
+  });
+
+  it("lists famic's Google client ID by default, an override instead, and none when off", async () => {
+    process.env.FAMIC_CENTER_KEY = randomBytes(32).toString('base64url');
+    const byDefault = (await call('GET', '/.well-known/famic-center')).body as CenterDescriptor;
+    expect(byDefault.googleClientIds).toEqual([GOOGLE_CLIENT_ID]);
+
+    process.env.FAMIC_CENTER_KEY = randomBytes(32).toString('base64url');
+    process.env.GOOGLE_CLIENT_IDS = ',';
+    const none = (await call('GET', '/.well-known/famic-center')).body as CenterDescriptor;
+    expect('googleClientIds' in none).toBe(false);
+
+    process.env.FAMIC_CENTER_KEY = randomBytes(32).toString('base64url');
+    process.env.GOOGLE_CLIENT_IDS =
+      'one.apps.googleusercontent.com, two.apps.googleusercontent.com';
+    try {
+      const listed = (await call('GET', '/.well-known/famic-center')).body as CenterDescriptor;
+      expect(listed.googleClientIds).toEqual([
+        'one.apps.googleusercontent.com',
+        'two.apps.googleusercontent.com',
+      ]);
+      expect(verifies(listed.publicKey, descriptorSigningInput(listed), listed.signature)).toBe(
+        true,
+      );
+    } finally {
+      delete process.env.GOOGLE_CLIENT_IDS;
+    }
   });
 
   it('answers 404 for a center with no key', async () => {

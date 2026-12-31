@@ -15,3 +15,11 @@ export const loginBody = t.Object({
   username: t.String({ maxLength: 32 }),
   password: t.String({ maxLength: 256 }),
 });
+
+export const googleSignInBody = t.Object({
+  idToken: t.String({ maxLength: 4096 }),
+  adult: t.Optional(t.Boolean()),
+  policyVersion: t.Optional(t.String({ maxLength: 16 })),
+  /** As at sign-up: needed to create a member on an invite-only center. Not spent here. */
+  invite: t.Optional(t.String({ maxLength: 64 })),
+});

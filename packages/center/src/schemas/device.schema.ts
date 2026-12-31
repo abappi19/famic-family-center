@@ -36,7 +36,17 @@ export const prekeysBody = t.Object({
 });
 
 export const pushTokenBody = t.Object({
-  pushToken: nullable(t.String({ maxLength: 4096 })),
+  /** Where this device's wakes go: its push gateway and the handle the gateway sealed. */
+  push: t.Optional(
+    nullable(
+      t.Object({
+        gateway: t.String({ maxLength: 512 }),
+        handle: t.String({ minLength: 1, maxLength: 2048, pattern: '^[A-Za-z0-9_-]+$' }),
+      }),
+    ),
+  ),
+  /** What older apps send, a raw FCM token: accepted and not stored. */
+  pushToken: t.Optional(nullable(t.String({ maxLength: 4096 }))),
   /** Sent with the token so a device signed in again keeps the choice it had. */
   pushMode: t.Optional(pushMode),
 });

@@ -3,11 +3,11 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  clearFirebaseKeyCache,
   FIREBASE_JWKS_URL,
   FIREBASE_PROJECT_ID,
   verifyPhoneToken,
 } from '../services/firebase-token.service';
+import { clearJwksCache } from '../services/jwks.service';
 import { call, signUp } from './api.fixture';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -44,7 +44,7 @@ beforeAll(() => {
   );
 });
 afterAll(() => vi.unstubAllGlobals());
-beforeEach(clearFirebaseKeyCache);
+beforeEach(clearJwksCache);
 
 const verify = (token: string, idTokenValue: string) =>
   call('PUT', '/me/phone', { token, body: { idToken: idTokenValue } });

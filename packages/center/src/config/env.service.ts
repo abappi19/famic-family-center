@@ -41,11 +41,12 @@ export const env = {
   get tenorKey() {
     return read('TENOR_API_KEY');
   },
-  get firebaseServiceAccountFile() {
-    return read('FIREBASE_SERVICE_ACCOUNT_FILE');
-  },
-  get firebaseServiceAccount() {
-    return read('FIREBASE_SERVICE_ACCOUNT');
+  /** Comma-separated Google OAuth client IDs whose ID tokens sign in, replacing famic's own. */
+  get googleClientIds() {
+    return read('GOOGLE_CLIENT_IDS')
+      ?.split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
   },
   /** The center's Ed25519 private key: the 32-byte seed, base64url. */
   get centerKey() {
@@ -58,6 +59,10 @@ export const env = {
   /** The address clients use for this API (the default center's descriptor). */
   get publicUrl() {
     return read('FAMIC_PUBLIC_URL') ?? 'https://famic-api.axonpack.dev';
+  },
+  /** coturn's `static-auth-secret`; set only where the center runs coturn (a server with Caddy). */
+  get turnSecret() {
+    return read('FAMIC_TURN_SECRET');
   },
   /** What a scheduler sends to `POST /internal/retention` as its bearer token. */
   get cronSecret() {

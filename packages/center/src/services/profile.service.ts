@@ -63,5 +63,7 @@ export async function acceptPolicy(
     })
     .where(eq(users.id, targetId))
     .returning();
-  return toPublicUser(updated!);
+  // A parent accepting for their child doesn't get the child's Google account with it.
+  const shown = toPublicUser(updated!);
+  return targetId === user.id ? shown : { ...shown, googleSub: null, email: null };
 }

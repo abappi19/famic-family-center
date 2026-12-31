@@ -9,6 +9,5 @@ export { passthroughImage } from './drivers/image/passthrough-image.driver';
 export { envKeys } from './drivers/keys/env-keys.driver';
 export { postgresKv } from './drivers/kv/postgres-kv.driver';
 export { realtimePublish } from './drivers/publish/realtime-publish.driver';
-export { noPush } from './drivers/push/fcm-push.driver';
-export { gatewayPush } from './drivers/push/gateway-push.driver';
+export { wakePush } from './drivers/push/wake-push.driver';
 export type { CenterRuntime } from './runtime.type';

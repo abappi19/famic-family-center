@@ -43,8 +43,13 @@ export const BUDGETS = {
   // many addresses guessing many accounts: the whole center's sign-in pauses for the hour
   'login-fail-center': { key: 'none', limit: 100, windowMs: HOUR, lock: true },
   signup: { key: 'ip', limit: 5, windowMs: MINUTE },
+  // Google sign-in: a token can't be guessed, so only the address is slowed and locked, never the
+  // account or the center (a center-wide lock would let anyone turn Google sign-in off)
+  'google-ip': { key: 'ip', limit: 20, windowMs: MINUTE },
+  'google-fail-ip': { key: 'ip', limit: 20, windowMs: 15 * MINUTE, lock: true },
   password: { key: 'user', limit: 5, windowMs: MINUTE },
   phone: { key: 'user', limit: 5, windowMs: MINUTE },
+  'google-link': { key: 'user', limit: 5, windowMs: MINUTE },
   'backup-key': { key: 'user', limit: 10, windowMs: MINUTE },
   'delete-me': { key: 'user', limit: 5, windowMs: MINUTE },
   // invites: a code nobody holds is a guess, so misses lock out per address and center-wide
@@ -81,6 +86,7 @@ export const BUDGETS = {
   viewing: { key: 'device', limit: 30, windowMs: MINUTE },
   // reads and one-offs
   gifs: { key: 'user', limit: 60, windowMs: MINUTE },
+  'ice-servers': { key: 'device', limit: 10, windowMs: MINUTE },
   preview: { key: 'user', limit: 30, windowMs: MINUTE },
   bundles: { key: 'user', limit: 60, windowMs: MINUTE },
   export: { key: 'user', limit: 10, windowMs: 10 * MINUTE },
@@ -101,8 +107,10 @@ export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
     'login-fail-center',
   ],
   'POST /auth/signup': ['signup'],
+  'POST /auth/google': ['google-ip', 'google-fail-ip'],
   'PUT /me/password': ['password'],
   'PUT /me/phone': ['phone'],
+  'PUT /me/google': ['google-link'],
   'GET /me/backup-key': ['backup-key'],
   'PUT /me/backup-key': ['backup-key'],
   'DELETE /me': ['delete-me'],
@@ -132,6 +140,7 @@ export const ROUTE_BUDGETS: Record<string, BudgetName[]> = {
   'POST /v1/realtime/token': ['realtime-token'],
   'GET /gifs/search': ['gifs'],
   'GET /gifs/trending': ['gifs'],
+  'GET /calls/ice-servers': ['ice-servers'],
   'GET /link-preview': ['preview'],
   'GET /users/:id/bundles': ['bundles'],
   'GET /me/export': ['export'],

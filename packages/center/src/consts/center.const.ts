@@ -1,5 +1,10 @@
-/** The center software's version, in the descriptor and the admin API. */
-export const CENTER_VERSION = '1.0.0';
+import pkg from '../../package.json';
+
+/**
+ * The center software's version, in the descriptor and the admin API. A release stamps it into the
+ * bundles (`FAMIC_VERSION`, see `build.ts`); from a checkout it is the package's own version.
+ */
+export const CENTER_VERSION: string = process.env.FAMIC_VERSION || pkg.version;
 
 /** The wire protocol versions this center speaks (`X-Famic-Protocol`). */
 export const PROTOCOL = { min: 1, max: 1 } as const;

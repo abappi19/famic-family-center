@@ -1,53 +1,18 @@
-import type { JsonWebKey } from 'node:crypto';
 import { status } from '../utils/http-error.util';
+import { jwksKey } from './jwks.service';
 
 export const FIREBASE_PROJECT_ID = 'famic-app';
+/**
+ * famic's Web OAuth client ID in that project, the `aud` of the app's Google ID tokens. Public, not
+ * a secret. `GOOGLE_CLIENT_IDS` replaces it for a fork with its own client.
+ */
+export const GOOGLE_CLIENT_ID =
+  '507300163467-70au93aqg160mvihnav2kvpqn5oul5bn.apps.googleusercontent.com';
 const ISSUER = `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
 export const FIREBASE_JWKS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 /** Leeway for the phone's clock against ours. */
 const SKEW_S = 60;
-
-let cached: { keys: Map<string, CryptoKey>; expiresAt: number; fetchedAt: number } | null = null;
-
-/** An unknown `kid` refetches Google's keys at most this often, so made-up ones can't flood it. */
-const REFETCH_MS = 60_000;
-
-/** Google's signing keys for Firebase ID tokens, kept for as long as its Cache-Control says. */
-async function signingKeys(kid: string): Promise<CryptoKey | undefined> {
-  const now = Date.now();
-  if (cached && cached.expiresAt > now) {
-    if (cached.keys.has(kid)) return cached.keys.get(kid);
-    if (now - cached.fetchedAt < REFETCH_MS) return undefined;
-  }
-  const response = await fetch(FIREBASE_JWKS_URL, { signal: AbortSignal.timeout(5000) }).catch(
-    () => null,
-  );
-  if (!response?.ok) throw status(503, { error: 'Could not check the code. Try again.' });
-  const { keys } = (await response.json()) as { keys: (JsonWebKey & { kid: string })[] };
-  const maxAge = Number(/max-age=(\d+)/.exec(response.headers.get('cache-control') ?? '')?.[1]);
-  const imported = await Promise.all(
-    keys.map(
-      async (jwk) =>
-        [
-          jwk.kid,
-          await crypto.subtle.importKey(
-            'jwk',
-            jwk,
-            { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-            false,
-            ['verify'],
-          ),
-        ] as const,
-    ),
-  );
-  cached = { keys: new Map(imported), expiresAt: now + (maxAge || 3600) * 1000, fetchedAt: now };
-  return cached.keys.get(kid);
-}
-
-export function clearFirebaseKeyCache() {
-  cached = null;
-}
 
 const invalid = () => status(401, { error: 'That verification did not check out. Try again.' });
 
@@ -80,7 +45,7 @@ export async function verifyPhoneToken(token: string, now = Date.now()): Promise
   }
   if (header.alg !== 'RS256' || !header.kid) throw invalid();
 
-  const key = await signingKeys(header.kid);
+  const key = await jwksKey(FIREBASE_JWKS_URL, header.kid);
   if (!key) throw invalid();
   const signed = await crypto.subtle.verify(
     'RSASSA-PKCS1-v1_5',

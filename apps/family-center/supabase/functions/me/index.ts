@@ -7,6 +7,7 @@ import {
   backupKeyBody,
   changePasswordBody,
   deleteAccountBody,
+  googleLinkBody,
   phoneBody,
   updateProfileBody,
 } from '@famic/center/schemas/me.schema';
@@ -18,6 +19,7 @@ import { requireDevice } from '@famic/center/services/own-device.service';
 import { changePassword } from '@famic/center/services/password-change.service';
 import { clearPhone, verifyPhone } from '@famic/center/services/phone.service';
 import { acceptPolicy, updateProfile } from '@famic/center/services/profile.service';
+import { linkGoogle } from '@famic/center/services/sign-in.service';
 import { toPublicUser } from '@famic/center/utils/public-user.util';
 
 import { route } from '../_shared/handler';
@@ -58,7 +60,7 @@ serve([
     auth: true,
     body: deleteAccountBody,
     handle: async ({ auth, body }) => {
-      await deleteOwnAccount(auth.user.id, body.password);
+      await deleteOwnAccount(auth.user.id, body);
       return { ok: true };
     },
   }),
@@ -116,6 +118,13 @@ serve([
       );
       return { ok: true };
     },
+  }),
+  route({
+    method: 'PUT',
+    path: '/me/google',
+    auth: true,
+    body: googleLinkBody,
+    handle: ({ auth, body }) => linkGoogle(auth.user.id, body.idToken),
   }),
   route({
     method: 'PUT',

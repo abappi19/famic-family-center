@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,24 +172,14 @@ describe('hosted deploy steps', () => {
   });
 });
 
-describe('FCM service account', () => {
-  const account = { client_email: 'p@x.iam', private_key: 'KEY\nLINES', project_id: 'famic-x' };
-
-  it('stores it once in the state file and keeps it on a rerun without the flag', async () => {
+describe('options and state', () => {
+  it('drops the FCM service account an older ffc stored, since the center no longer pushes', async () => {
     const c = context();
-    const file = join(c.projectDir, 'sa.json');
-    writeFileSync(file, JSON.stringify(account, null, 2));
-    await run({ ...c, fcm: file });
-    const stored = readEnvFile(c.secretsFile).FCM_SERVICE_ACCOUNT as string;
-    expect(JSON.parse(stored)).toEqual(account);
-    expect(stored).not.toContain('\n');
-
     await run(c);
-    expect(readEnvFile(c.secretsFile).FCM_SERVICE_ACCOUNT).toBe(stored);
-  });
-
-  it('is left out of the secrets when never given', async () => {
-    const c = context();
+    writeFileSync(
+      c.secretsFile,
+      `${readFileSync(c.secretsFile, 'utf8')}FCM_SERVICE_ACCOUNT={"private_key":"x"}\n`,
+    );
     await run(c);
     expect(readEnvFile(c.secretsFile)).not.toHaveProperty('FCM_SERVICE_ACCOUNT');
   });
@@ -208,17 +198,6 @@ describe('FCM service account', () => {
     for (const name of ['Famic', 'famic']) {
       expect(() => parseOptions(['deploy', '--local', '--name', name])).toThrow(/other than Famic/);
     }
-  });
-
-  it('rejects a file that is not a service account', () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'ffc-sa-')), 'bad.json');
-    writeFileSync(file, '{"type":"service_account"}');
-    expect(() => parseOptions(['deploy', '--local', '--fcm-service-account', file])).toThrow(
-      /client_email/,
-    );
-    expect(() => parseOptions(['deploy', '--local', '--fcm-service-account', '/nope'])).toThrow(
-      /readable/,
-    );
   });
 });
 

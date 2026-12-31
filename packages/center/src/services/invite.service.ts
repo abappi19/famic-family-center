@@ -14,13 +14,15 @@ export function newInviteCode(): string {
   return Array.from({ length: CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 }
 
-export async function createInvite(familyId: string, createdBy: string) {
+/** `email` locks the invite to the Google account with that email. */
+export async function createInvite(familyId: string, createdBy: string, email?: string) {
   const [invite] = await db
     .insert(familyInvites)
     .values({
       code: newInviteCode(),
       familyId,
       createdBy,
+      email: email?.trim().toLowerCase(),
       expiresAt: new Date(Date.now() + INVITE_TTL_MS),
     })
     .returning();
@@ -30,6 +32,21 @@ export async function createInvite(familyId: string, createdBy: string) {
 /** Codes are stored uppercase and accepted in any case, with spaces and dashes ignored. */
 export function normaliseCode(code: string) {
   return code.replace(/[\s-]/g, '').toUpperCase();
+}
+
+/**
+ * A locked invite is only for the Google account with its email. Thrown before the invite is used
+ * up, as 403 so the invite lockouts don't count it.
+ */
+export function assertInviteEmail(
+  invite: { email: string | null },
+  email: string | null | undefined,
+) {
+  if (invite.email && invite.email !== email)
+    throw status(403, {
+      error: 'This invite is for a different Google account.',
+      code: 'invite-email',
+    });
 }
 
 export async function findLiveInvite(code: string) {

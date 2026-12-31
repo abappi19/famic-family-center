@@ -20,7 +20,7 @@ describe('device authorization across users', () => {
 
     const push = await call('PUT', `/devices/${device.id}/push-token`, {
       token: bob.token,
-      body: { pushToken: 'stolen' },
+      body: { push: { gateway: 'https://push.example.dev', handle: 'stolen' } },
     });
     expect(push.status).toBe(403);
     const read = await call('GET', `/devices/${device.id}/prekeys`, { token: bob.token });

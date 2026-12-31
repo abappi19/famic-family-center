@@ -39,7 +39,10 @@ export const devices = pgTable('devices', {
   signedPrekeyId: integer('signed_prekey_id').notNull(),
   signedPrekey: text('signed_prekey').notNull(),
   signedPrekeySignature: text('signed_prekey_signature').notNull(),
-  /** FCM token (a phone's, or a browser's web push one). Null before permission and when turned off. */
+  /**
+   * Where wakes go, `<gateway>#<handle>` (`push-target.util.ts`); null before permission and when
+   * turned off. Rows from before the gateway may still hold a raw FCM token, which nothing sends to.
+   */
   pushToken: text('push_token'),
   /** What a push to this device may say: nothing, a content-free notice, or a data-only nudge. */
   pushMode: text('push_mode', { enum: PUSH_MODES }).notNull().default('show'),

@@ -4,11 +4,13 @@ import { authMiddleware } from '../../middlewares/auth.middleware';
 import {
   assertNoOtherFamily,
   getFamily,
+  joinActive,
   memberCount,
   requestToJoin,
 } from '../../services/family.service';
+import { assertFamilyHasRoom } from '../../services/family-capacity.service';
 import { announceMemberEvent } from '../../services/family-events.service';
-import { consumeInvite, findLiveInvite } from '../../services/invite.service';
+import { assertInviteEmail, consumeInvite, findLiveInvite } from '../../services/invite.service';
 import {
   previewOwnerInvite,
   redeemOwnerInvite,
@@ -24,6 +26,8 @@ const preview = new Elysia().get('/', async ({ params }) => {
   return {
     family: { id: family.id, name: family.name, memberCount: await memberCount(family.id) },
     expiresAt: invite.expiresAt,
+    // Only that it is locked: the address stays with the admin who picked it.
+    ...(invite.email ? { emailLocked: true } : {}),
   };
 });
 
@@ -36,9 +40,18 @@ const accept = new Elysia().use(authMiddleware).post('/', async ({ user, params 
       void announceMemberEvent(owner.familyId, 'requested', user.id, user.id);
     return owner;
   }
-  // Checked before the invite is used up, so someone already in a family doesn't burn it.
-  await assertNoOtherFamily(user.id, (await findLiveInvite(code)).familyId);
+  // Checked before the invite is used up, so someone already in a family, or with another Google
+  // account than a locked invite names, doesn't burn it.
+  const live = await findLiveInvite(code);
+  assertInviteEmail(live, user.email);
+  await assertNoOtherFamily(user.id, live.familyId);
+  await assertFamilyHasRoom(live.familyId);
   const invite = await consumeInvite(code);
+  if (invite.email) {
+    await joinActive(invite.familyId, user.id);
+    void announceMemberEvent(invite.familyId, 'joined', user.id, user.id);
+    return { familyId: invite.familyId, status: 'active' };
+  }
   await requestToJoin(invite.familyId, user.id);
   void announceMemberEvent(invite.familyId, 'requested', user.id, user.id);
   return { familyId: invite.familyId, status: 'pending' };

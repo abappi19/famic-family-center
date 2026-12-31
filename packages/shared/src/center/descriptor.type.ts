@@ -3,7 +3,13 @@ export type RealtimeEndpoint =
   | { kind: 'ws'; url: string }
   | { kind: 'supabase'; url: string; anonKey: string };
 
-export type CenterCapability = 'push:gateway' | 'attachments' | 'gifs' | 'linkPreviews';
+export type CenterCapability =
+  | 'push:gateway'
+  | 'attachments'
+  | 'gifs'
+  | 'linkPreviews'
+  // The center runs a TURN server and `GET /calls/ice-servers` hands out logins for it.
+  | 'calls:turn';
 
 /** What `GET <api>/.well-known/famic-center` returns. `signature` is Ed25519 over `canonicalJson` of the rest. */
 export type CenterDescriptor = {
@@ -28,6 +34,11 @@ export type CenterDescriptor = {
   signup: 'open' | 'invite';
   capabilities: CenterCapability[];
   limits: { maxUploadBytes: number };
+  /**
+   * The Google OAuth client IDs whose ID tokens sign in here. Absent (older centers, or none set)
+   * means no Google sign-in; the app uses Google only when this lists its own client ID.
+   */
+  googleClientIds?: string[];
   issuedAt: string;
   /** Ed25519 signature, base64url. */
   signature: string;

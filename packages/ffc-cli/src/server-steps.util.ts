@@ -9,23 +9,26 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { totalmem } from 'node:os';
 import { join } from 'node:path';
 
 import type { Context } from './context.util.ts';
 import { realtimeTrustsKey } from './local-realtime.util.ts';
+import { newToken } from './keys.util.ts';
 import { exec } from './run.util.ts';
-import { SETUP_TOKEN, trustProxy } from './secrets.const.ts';
+import { SETUP_TOKEN, trustProxy, TURN_SECRET } from './secrets.const.ts';
 import {
   COMPOSE_PROJECT,
   composeOverride,
   OVERRIDE_FILE,
   realtimeJwks,
   setEnvLines,
+  SMALL_SERVER_BYTES,
   stackSecrets,
   SUPABASE_DOCKER_REF,
 } from './server-files.util.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
-import { readEnvFile, readServiceAccount, resolveSecrets, writeEnvFile } from './state.util.ts';
+import { readEnvFile, resolveSecrets, writeEnvFile } from './state.util.ts';
 import { inviteStep, prepareSteps, type Step } from './steps.util.ts';
 
 const FRONT = {
@@ -140,8 +143,10 @@ export function serverSteps(c: Context, log = console.log): Step[] {
       note: `${envFile} and ${c.secretsFile}; values are never printed`,
       run: () => {
         const have = readEnvFile(c.secretsFile);
-        if (c.fcm) have.FCM_SERVICE_ACCOUNT = readServiceAccount(c.fcm);
         values = { ...resolveSecrets(have, c.centerUrl), TRUST_PROXY: trustProxy(c.reach) };
+        // coturn runs only beside Caddy on a real address: a tunnel or Funnel carries no UDP.
+        if (c.reach === 'caddy' && !c.domain?.includes(':'))
+          values[TURN_SECRET] = have[TURN_SECRET] || newToken();
         writeEnvFile(c.secretsFile, values);
 
         const fresh = !existsSync(envFile);
@@ -164,7 +169,10 @@ export function serverSteps(c: Context, log = console.log): Step[] {
           ...(c.env.FAMIC_TUNNEL_TOKEN ? { FAMIC_TUNNEL_TOKEN: c.env.FAMIC_TUNNEL_TOKEN } : {}),
         });
         writeFileSync(envFile, next, { mode: 0o600 });
-        writeFileSync(join(dir, OVERRIDE_FILE), composeOverride(c.domain as string, c.reach));
+        writeFileSync(
+          join(dir, OVERRIDE_FILE),
+          composeOverride(c.domain as string, c.reach, totalmem() < SMALL_SERVER_BYTES),
+        );
       },
     },
     {

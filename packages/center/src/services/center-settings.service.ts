@@ -3,6 +3,7 @@ import { DEFAULT_CENTER_NAME, type CenterSettings } from '@famic/shared';
 import { eq } from 'drizzle-orm';
 
 import { env } from '../config/env.service';
+import { DEFAULT_RETENTION_DAYS } from '../consts/retention.const';
 import { LOCALHOST_ORIGIN } from '../consts/http.const';
 import { db } from '../db/client';
 import { centerSettings } from '../db/schema';
@@ -24,7 +25,7 @@ export const DEFAULT_SETTINGS: CenterSettings = {
   maxMembers: 50,
   attachments: true,
   maxUploadBytes: MAX_ATTACHMENT_BYTES + ATTACHMENT_OVERHEAD,
-  retentionDays: 30,
+  retentionDays: DEFAULT_RETENTION_DAYS,
   pushGateway: false,
   allowedOrigins: [WEB_ORIGIN],
   gifs: true,
