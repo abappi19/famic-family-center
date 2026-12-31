@@ -4,6 +4,7 @@ import { db } from '../db/client';
 import { envelopes } from '../db/schema';
 import { type Later, onEnvelopesStored } from './delivery.service';
 import { requireFamilyDevices } from './family-access.service';
+import { withinBudget } from './rate-limit.service';
 import { status } from '../utils/http-error.util';
 
 export const PULL_LIMIT = 200;
@@ -93,6 +94,8 @@ export async function storeEnvelopes(
   if (deviceIds.length !== messages.length)
     throw status(400, { error: 'Each device can appear only once in a batch' });
   await requireFamilyDevices(sender.userId, deviceIds);
+  // A wake push rings the phone in every mode; past the sender's budget the copies still go out.
+  if (wake && !(await withinBudget('wake', sender.userId))) wake = false;
 
   const stored = await db
     .insert(envelopes)
