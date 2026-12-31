@@ -11,7 +11,7 @@ import { env } from '../config/env.service';
 export const TURN_TTL_SECONDS = 12 * 3600;
 
 /** Used when the center runs no TURN server (a Supabase project, a tunnel, Funnel). */
-const PUBLIC_STUN = 'stun:stun.l.google.com:19302';
+const PUBLIC_STUN = 'stun:stun.cloudflare.com:3478';
 
 /**
  * coturn's time-limited login (`use-auth-secret`, the TURN REST API draft): the username is

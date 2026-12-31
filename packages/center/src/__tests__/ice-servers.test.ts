@@ -33,7 +33,7 @@ describe('GET /calls/ice-servers', () => {
     const { token } = await signUp();
     const { status, body } = await call('GET', '/calls/ice-servers', { token });
     expect(status).toBe(200);
-    expect(body.iceServers).toEqual([{ urls: ['stun:stun.l.google.com:19302'] }]);
+    expect(body.iceServers).toEqual([{ urls: ['stun:stun.cloudflare.com:3478'] }]);
     expect(await capabilities()).not.toContain('calls:turn');
   });
 
