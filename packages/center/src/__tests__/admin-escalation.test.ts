@@ -6,6 +6,14 @@ import { call, signUp } from './api.fixture';
 
 const newFamily = (token: string) => call('POST', '/families', { token, body: { name: 'Mine' } });
 
+let counter = 0;
+const signUpWith = (invite?: string) => {
+  counter += 1;
+  return call('POST', '/auth/signup', {
+    body: { username: `esc${counter}`, fullName: 'Esc', password: 'correct horse', invite },
+  });
+};
+
 afterEach(async () => {
   const { signup, createFamily, families } = DEFAULT_SETTINGS;
   await updateSettings({ signup, createFamily, families });
@@ -50,5 +58,21 @@ describe('center admin and family creation', () => {
 
     await updateSettings({ families: 'multi', createFamily: 'operator' });
     expect((await newFamily((await signUp('op')).token)).status).toBe(403);
+  });
+
+  it('takes sign-ups only with an invite on an invite-only center', async () => {
+    const token = await operatorToken();
+    const { body } = await admin('POST', '/families', { token, body: { name: 'Ignored' } });
+    await updateSettings({ signup: 'invite' });
+
+    expect((await signUpWith()).status).toBe(403);
+    expect((await signUpWith('NOTACODE00')).status).toBe(403);
+    const joiner = await signUpWith(body.invite.code);
+    expect(joiner.status).toBe(200);
+    const joined = await call('POST', `/invites/${body.invite.code}`, { token: joiner.body.token });
+    expect(joined.body).toMatchObject({ status: 'pending' });
+
+    await updateSettings({ signup: 'open' });
+    expect((await signUpWith()).status).toBe(200);
   });
 });
