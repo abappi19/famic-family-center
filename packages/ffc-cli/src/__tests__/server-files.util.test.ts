@@ -58,6 +58,18 @@ describe('server files', () => {
     expect(composeOverride('a.b')).toContain('--from a.b --to api-gw:8000');
   });
 
+  it('runs coturn beside Caddy on a real address, fenced off the private networks', () => {
+    const turn = composeOverride('1.2.3.4.sslip.io');
+    expect(turn).toContain('image: coturn/coturn');
+    expect(turn).toContain('--static-auth-secret=$$FAMIC_TURN_SECRET');
+    expect(turn).toContain('--realm=1.2.3.4.sslip.io');
+    expect(turn).toContain('--min-port=49160');
+    expect(turn).toContain('--denied-peer-ip=172.16.0.0-172.31.255.255');
+    expect(turn).toContain('--denied-peer-ip=10.0.0.0-10.255.255.255');
+    expect(composeOverride('localhost:18443')).not.toContain('coturn');
+    expect(composeOverride('family.example.com', 'tunnel')).not.toContain('coturn');
+  });
+
   it('puts a tunnel or Funnel in front instead of Caddy', () => {
     const tunnel = composeOverride('family.example.com', 'tunnel');
     expect(tunnel).toContain('run --url http://api-gw:8000');

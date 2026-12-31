@@ -10,7 +10,7 @@ A machine behind a router has no public IP, so it gets a tunnel or Funnel. The f
 
 ## Before you start
 
-- Linux or macOS with about 4 GB of memory free. For Caddy, a public IP with ports 80 and 443 open. Run the installer as root, or as a user in the `docker` group.
+- Linux or macOS with about 4 GB of memory free. For Caddy, a public IP with ports 80 and 443 open, and for calls TCP and UDP 3478 and UDP 49160-49200. Run the installer as root, or as a user in the `docker` group.
 - Docker with Compose. If it's missing, the installer offers to run Docker's script (`curl -fsSL https://get.docker.com | sudo sh`).
 - git, which fetches Supabase's self-hosting files.
 - A domain pointed at the server, if you have one. Without one, the installer uses `<public ip>.sslip.io`, a free name that resolves to that IP. The app needs HTTPS, and Caddy gets the certificate for either name.
@@ -46,6 +46,10 @@ It ends with the owner invite as a QR code and a link, as a Supabase deploy does
 Run the same install line on the server. It lists the center as "Update ...", keeps every key and the data, moves the functions and migrations to the new version, and recreates the containers whose settings changed. Supabase itself stays on the commit it was set up with.
 
 Keep `~/famic-center/server` backed up: `.env` and `famic.env` hold the keys, and `volumes/db/data` holds the database.
+
+## Calls (TURN)
+
+With Caddy in front, the stack also runs coturn on the host network, so calls connect on mobile networks where a direct connection fails. Open TCP and UDP 3478 and UDP 49160-49200 in the server's firewall (on a cloud server, in its provider's console). `ffc` makes `FAMIC_TURN_SECRET` once and keeps it in `famic.env`; the center hands each member a TURN login made from it at `GET /calls/ice-servers`, valid 12 hours. coturn refuses to relay to the server itself or to private addresses (10/8, 172.16/12, 192.168/16, 100.64/10, link-local and their IPv6 kinds). There is no TURN over TLS on 5349 yet. A tunnel or Funnel carries no UDP, so those centers run no coturn and hand out STUN only.
 
 ## Realtime
 
