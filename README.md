@@ -40,13 +40,7 @@ Run the same line again where you set the center up. It downloads the newest rel
 
 ## Without the installer
 
-From an unpacked release: `bun ffc.js` (or `bun ffc.js --help` for the flags). From a checkout, for development:
-
-```
-bun install
-bun packages/ffc-cli/src/cli.ts                 # the questions
-bun packages/ffc-cli/src/cli.ts --help          # the flags, for scripts
-```
+The install line is the only way to set up or update a center. To try the questions from a checkout, run `bun install`, then `bun packages/ffc-cli/src/cli.ts`.
 
 ## What's here
 

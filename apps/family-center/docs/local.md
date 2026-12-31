@@ -33,11 +33,11 @@ Run `supabase db reset` from `apps/family-center` to rebuild the database from t
 
 ## Deploy the center onto it
 
-`node packages/ffc-cli/src/cli.ts deploy --local` from the repo root (or `ffc deploy --local` once installed) runs the same steps as a real deploy against this stack: it pushes the app migrations and the Supabase ones, writes the center's secrets to `.local-secrets.env`, bundles the functions and restarts them with those secrets, stores the cron settings, creates the attachments bucket, then reserves the owner invite and prints its link and QR code. Add `--dry-run` to see the commands first. See [deploy.md](deploy.md).
+For contributors only (users run the install line), `bun run dev deploy --local` from the repo root runs the same steps as a real deploy against this stack: it pushes the app migrations and the Supabase ones, writes the center's secrets to `.local-secrets.env`, bundles the functions and restarts them with those secrets, stores the cron settings, creates the attachments bucket, then reserves the owner invite and prints its link and QR code. Add `--dry-run` to see the commands first. See [deploy.md](deploy.md).
 
 ## Realtime key
 
-The stack trusts a realtime token only if its signing key is listed in `supabase/.local-signing-keys.json`. `scripts/local.sh up` makes that file from the key in `.local-secrets.env` before it starts the stack. Realtime reads that file only when `supabase start` creates its container, so a stack started with another key (from another checkout, or before the key existed) refuses the center's tokens. `ffc deploy --local` checks this with a test join and, when realtime refuses the key, restarts the stack itself (`supabase stop`, then `start`; the data is kept).
+The stack trusts a realtime token only if its signing key is listed in `supabase/.local-signing-keys.json`. `scripts/local.sh up` makes that file from the key in `.local-secrets.env` before it starts the stack. Realtime reads that file only when `supabase start` creates its container, so a stack started with another key (from another checkout, or before the key existed) refuses the center's tokens. `dev deploy --local` checks this with a test join and, when realtime refuses the key, restarts the stack itself (`supabase stop`, then `start`; the data is kept).
 
 `node scripts/test-realtime-rls.mjs` joins private topics with a token signed by that key and checks the policies: a device can join its own `d:` topic but not another's, and only an active member can join `f:`.
 
