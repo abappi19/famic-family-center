@@ -70,6 +70,18 @@ describe('server files', () => {
     expect(composeOverride('family.example.com', 'tunnel')).not.toContain('coturn');
   });
 
+  it('keeps the pooler and Data API off, and Studio off on a small server', () => {
+    const big = composeOverride('a.b');
+    expect(big).toContain('  supavisor:\n    profiles: [off]');
+    expect(big).toContain('  rest:\n    profiles: [off]');
+    expect(big).toContain('  imgproxy:\n    profiles: [off]');
+    expect(big).toContain('ENABLE_IMAGE_TRANSFORMATION: "false"');
+    expect(big).not.toContain('studio');
+    const small = composeOverride('a.b', 'caddy', true);
+    expect(small).toContain('  studio:\n    profiles: [off]');
+    expect(small).toContain('  meta:\n    profiles: [off]');
+  });
+
   it('puts a tunnel or Funnel in front instead of Caddy', () => {
     const tunnel = composeOverride('family.example.com', 'tunnel');
     expect(tunnel).toContain('run --url http://api-gw:8000');

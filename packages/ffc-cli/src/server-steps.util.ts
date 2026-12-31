@@ -9,6 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { totalmem } from 'node:os';
 import { join } from 'node:path';
 
 import type { Context } from './context.util.ts';
@@ -22,6 +23,7 @@ import {
   OVERRIDE_FILE,
   realtimeJwks,
   setEnvLines,
+  SMALL_SERVER_BYTES,
   stackSecrets,
   SUPABASE_DOCKER_REF,
 } from './server-files.util.ts';
@@ -168,7 +170,10 @@ export function serverSteps(c: Context, log = console.log): Step[] {
           ...(c.env.FAMIC_TUNNEL_TOKEN ? { FAMIC_TUNNEL_TOKEN: c.env.FAMIC_TUNNEL_TOKEN } : {}),
         });
         writeFileSync(envFile, next, { mode: 0o600 });
-        writeFileSync(join(dir, OVERRIDE_FILE), composeOverride(c.domain as string, c.reach));
+        writeFileSync(
+          join(dir, OVERRIDE_FILE),
+          composeOverride(c.domain as string, c.reach, totalmem() < SMALL_SERVER_BYTES),
+        );
       },
     },
     {

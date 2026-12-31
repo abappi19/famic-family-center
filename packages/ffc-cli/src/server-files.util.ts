@@ -150,8 +150,15 @@ ${DENIED_PEERS.map((ip) => `      - --denied-peer-ip=${ip}`).join('\n')}
  * center's secrets, and the front door for `reach` is the only way in from outside: Caddy on 80 and
  * 443, a cloudflared container, or the gateway on localhost for Tailscale Funnel.
  */
-export function composeOverride(domain: string, reach: Reach = 'caddy'): string {
+export function composeOverride(domain: string, reach: Reach = 'caddy', small = false): string {
   const f = front(domain, reach);
+  // A profile nobody turns on keeps a service from starting. The center reaches Postgres directly,
+  // so the pooler and the Data API (locked by the migrations anyway) only take memory, and
+  // imgproxy can't resize attachments it can't read. Studio and its meta service go too on a small
+  // server, where they alone would push it into swap.
+  const off = ['rest', 'supavisor', 'imgproxy', ...(small ? ['studio', 'meta'] : [])]
+    .map((name) => `  ${name}:\n    profiles: [off]\n`)
+    .join('');
   return `# Written by ffc on every run; edits are lost.
 services:
   realtime:
@@ -161,7 +168,14 @@ services:
     env_file: [famic.env]
   api-gw:
     ports: ${f.gateway}
-  supavisor:
-    ports: !reset []
-${f.extra}${f.volumes}`;
+  storage:
+    depends_on: !override
+      db:
+        condition: service_healthy
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+${off}${f.extra}${f.volumes}`;
 }
+
+/** Below this much memory the server runs without Studio. A $5 VPS has 512 MB. */
+export const SMALL_SERVER_BYTES = 2 * 1024 ** 3;
