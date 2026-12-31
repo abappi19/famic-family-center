@@ -11,6 +11,7 @@ export function capabilitiesOf(settings: CenterSettings): CenterCapability[] {
     ['gifs', configuredProviders().length > 0],
     ['linkPreviews', settings.linkPreviews],
     ['calls:turn', !!env.turnSecret],
+    ['directory', true],
   ];
   return offered.filter(([, on]) => on).map(([name]) => name);
 }

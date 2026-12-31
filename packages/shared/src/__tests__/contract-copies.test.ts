@@ -37,7 +37,7 @@ const COPIES: Record<string, string> = {
   'shared/src/center/push-gateway.type.ts': '7aee120ecbe19f90',
   'shared/src/relationship.util.ts': '9f59dc222bf3a36e',
   'shared/src/center/admin-api.type.ts': 'f0286b36c653d972',
-  'shared/src/center/descriptor.type.ts': 'f3300e31478ce7ef',
+  'shared/src/center/descriptor.type.ts': 'aa40ec54e951bb35',
   'shared/src/center/calls.type.ts': 'b624f66290042e74',
   'shared/src/center/directory.type.ts': 'b57716dffcff5be0',
   'shared/src/center/realtime.type.ts': 'bf75e8fac2f7010d',

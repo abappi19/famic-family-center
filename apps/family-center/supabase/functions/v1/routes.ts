@@ -1,11 +1,12 @@
 import { lastSeenQuery, presenceBody } from '@famic/center/schemas/v1.schema';
+import { directoryOf } from '@famic/center/services/family-directory.service';
 import { requireDevice } from '@famic/center/services/own-device.service';
 import { lastSeenOf, notePresenceState } from '@famic/center/services/presence.service';
 import { mintRealtimeToken } from '@famic/center/services/realtime-token.service';
 
 import { route } from '../_shared/handler';
 
-/** The center protocol's own routes: realtime tokens, presence and last seen. */
+/** The center protocol's own routes: realtime tokens, presence, last seen and the directory. */
 export const routes = [
   route({
     method: 'POST',
@@ -29,5 +30,11 @@ export const routes = [
     auth: true,
     query: lastSeenQuery,
     handle: ({ auth, query }) => lastSeenOf(auth.user.id, query.userIds.split(',')),
+  }),
+  route({
+    method: 'GET',
+    path: '/v1/directory',
+    auth: true,
+    handle: ({ auth }) => directoryOf(auth.user.id),
   }),
 ];

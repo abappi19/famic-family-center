@@ -9,7 +9,9 @@ export type CenterCapability =
   | 'gifs'
   | 'linkPreviews'
   // The center runs a TURN server and `GET /calls/ice-servers` hands out logins for it.
-  | 'calls:turn';
+  | 'calls:turn'
+  // `GET /v1/directory` answers the three directory GETs in one.
+  | 'directory';
 
 /** What `GET <api>/.well-known/famic-center` returns. `signature` is Ed25519 over `canonicalJson` of the rest. */
 export type CenterDescriptor = {
