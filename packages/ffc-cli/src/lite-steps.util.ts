@@ -64,6 +64,7 @@ export function liteSteps(c: Context, log = console.log): Step[] {
   let values: Record<string, string> = {};
   let release: LiteRelease | null = null;
   let previous: string | null = null;
+  let before: { reach: Reach; domain: string } | null = null;
 
   return [
     {
@@ -133,6 +134,12 @@ export function liteSteps(c: Context, log = console.log): Step[] {
       note: `${p.env}; values are never printed`,
       run: () => {
         const have = readEnvFile(p.env);
+        // A center made before FAMIC_REACH existed was reached through Caddy.
+        if (have.DATABASE_URL)
+          before = {
+            reach: (have.FAMIC_REACH ?? 'caddy') as Reach,
+            domain: have.FAMIC_PUBLIC_URL?.replace(/^https:\/\//, '') ?? '',
+          };
         const { FAMIC_REALTIME_JWK: _realtime, ...secrets } = resolveSecrets(have, c.centerUrl);
         values = {
           ...secrets,
@@ -150,6 +157,28 @@ export function liteSteps(c: Context, log = console.log): Step[] {
           ...(c.reach === 'caddy' ? { [TURN_SECRET]: have[TURN_SECRET] || newToken() } : {}),
         };
         writeEnvFile(p.env, values);
+      },
+    },
+    {
+      title: 'Turn off the way in used before, when the reach changed',
+      note: 'Caddy and coturn, the cloudflared service, or the Funnel',
+      run: async () => {
+        if (!before || before.reach === c.reach) return;
+        // Each may already be gone, which is fine.
+        const quietly = (args: string[]) => root(args).catch(() => {});
+        if (before.reach === 'caddy')
+          await quietly(['systemctl', 'disable', '--now', 'caddy', 'coturn']);
+        if (before.reach === 'tunnel') {
+          await quietly(['systemctl', 'disable', '--now', 'famic-cloudflared']);
+          await quietly(['rm', '-f', '/etc/systemd/system/famic-cloudflared.service']);
+        }
+        if (before.reach === 'funnel')
+          await quietly([
+            'tailscale',
+            'funnel',
+            `--https=${before.domain.split(':')[1] ?? 443}`,
+            'off',
+          ]);
       },
     },
     {

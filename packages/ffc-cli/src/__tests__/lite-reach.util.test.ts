@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,5 +92,33 @@ describe('lite reach', () => {
     );
     await expect(Promise.resolve(check('funnel').run())).rejects.toThrow('tailscale funnel status');
     await expect(Promise.resolve(check('caddy').run())).rejects.toThrow('ports 80 and 443');
+  });
+
+  it('turns off the previous way in only when the reach changed', async () => {
+    const env = litePaths(join(home, 'lite')).env;
+    const run = async (before: string, domain: string, now: string) => {
+      mkdirSync(join(home, 'lite'), { recursive: true });
+      writeFileSync(
+        env,
+        `DATABASE_URL=postgres://x\nFAMIC_REACH=${before}\nFAMIC_PUBLIC_URL=https://${domain}\n`,
+      );
+      process.env.FAMIC_TUNNEL_TOKEN = 'tok';
+      calls.length = 0;
+      const all = steps(now);
+      await all.find((s) => s.title.startsWith('Make the center keys'))?.run();
+      await all.find((s) => s.title.startsWith('Turn off the way in'))?.run();
+      return calls.map((c) => c.join(' ').replace(/^sudo /, ''));
+    };
+    expect(await run('caddy', 'f.example.com', 'caddy')).toEqual([]);
+    expect(await run('caddy', 'f.example.com', 'tunnel')).toEqual([
+      'systemctl disable --now caddy coturn',
+    ]);
+    expect(await run('tunnel', 'f.example.com', 'funnel')).toEqual([
+      'systemctl disable --now famic-cloudflared',
+      'rm -f /etc/systemd/system/famic-cloudflared.service',
+    ]);
+    expect(await run('funnel', 'm.ts.net:8443', 'caddy')).toEqual([
+      'tailscale funnel --https=8443 off',
+    ]);
   });
 });
