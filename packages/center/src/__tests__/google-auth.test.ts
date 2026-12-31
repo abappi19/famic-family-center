@@ -93,3 +93,99 @@ describe('POST /auth/google', () => {
     expect(locked.status).toBe(429);
   });
 });
+
+describe('invites locked to an email', () => {
+  let n = 0;
+  const setup = async () => {
+    n += 1;
+    const email = `kid${n}@example.com`;
+    const owner = await signUp('lockowner');
+    const family = await call('POST', '/families', { token: owner.token, body: { name: 'Lock' } });
+    const familyId = family.body.family.id as string;
+    const invite = await call('POST', `/families/${familyId}/invites`, {
+      token: owner.token,
+      body: { email: email.replace('kid', 'Kid') },
+    });
+    return {
+      owner,
+      familyId,
+      email,
+      code: invite.body.invite.code as string,
+      invite: invite.body.invite,
+    };
+  };
+
+  it('stores the address lowercase and the admin sees it in the list', async () => {
+    const { owner, familyId, invite, email } = await setup();
+    expect(invite.email).toBe(email);
+    const list = await call('GET', `/families/${familyId}/invites`, { token: owner.token });
+    expect(list.body.invites[0].email).toBe(email);
+  });
+
+  it('refuses an address that isn’t one', async () => {
+    const owner = await signUp('lockbad');
+    const family = await call('POST', '/families', { token: owner.token, body: { name: 'B' } });
+    const res = await call('POST', `/families/${family.body.family.id}/invites`, {
+      token: owner.token,
+      body: { email: 'not an email' },
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('previews with only emailLocked, never the address', async () => {
+    const { code, email } = await setup();
+    const preview = await call('GET', `/invites/${code}`);
+    expect(preview.body.emailLocked).toBe(true);
+    expect(JSON.stringify(preview.body)).not.toContain(email);
+  });
+
+  it('joins the matching Google account at once, with no approval', async () => {
+    const { owner, familyId, code, email } = await setup();
+    const kid = await google({ email, name: 'Kid' });
+    const joined = await call('POST', `/invites/${code}`, { token: kid.body.token });
+    expect(joined.body).toEqual({ familyId, status: 'active' });
+    const members = await call('GET', `/families/${familyId}/members`, { token: owner.token });
+    expect(members.body.members.map((m: { id: string }) => m.id)).toContain(kid.body.user.id);
+    // Members never see each other's email.
+    expect(JSON.stringify(members.body)).not.toContain(email);
+  });
+
+  it('answers another account 403 invite-email and leaves the invite unspent', async () => {
+    const { familyId, code, email } = await setup();
+    const other = await google({ email: 'someone@example.com' });
+    const wrong = await call('POST', `/invites/${code}`, { token: other.body.token });
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.code).toBe('invite-email');
+    const password = await signUp('lockpw');
+    expect((await call('POST', `/invites/${code}`, { token: password.token })).status).toBe(403);
+
+    const kid = await google({ email });
+    const joined = await call('POST', `/invites/${code}`, { token: kid.body.token });
+    expect(joined.body).toEqual({ familyId, status: 'active' });
+  });
+
+  it('on an invite-only center, creates only the matching Google account', async () => {
+    const { code, email } = await setup();
+    await updateSettings({ signup: 'invite' });
+    const other = await google({ email: 'stranger@example.com' }, { invite: code });
+    expect(other.status).toBe(403);
+    expect(other.body.code).toBe('invite-email');
+    expect((await google({ email }, { invite: code })).status).toBe(200);
+  });
+
+  it('keeps plain invites as they were: pending until an admin approves', async () => {
+    const owner = await signUp('plain');
+    const family = await call('POST', '/families', { token: owner.token, body: { name: 'P' } });
+    const invite = await call('POST', `/families/${family.body.family.id}/invites`, {
+      token: owner.token,
+    });
+    expect(invite.body.invite.email).toBeNull();
+    const preview = await call('GET', `/invites/${invite.body.invite.code}`);
+    expect(preview.body.emailLocked).toBeUndefined();
+    const joiner = await google();
+    const joined = await call('POST', `/invites/${invite.body.invite.code}`, {
+      token: joiner.body.token,
+    });
+    expect(joined.body.status).toBe('pending');
+  });
+});

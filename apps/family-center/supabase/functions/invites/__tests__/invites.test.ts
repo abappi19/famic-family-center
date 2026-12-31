@@ -54,6 +54,26 @@ describe('invites function', () => {
     expect((await fn('GET', `/invites/${invite.code}`)).status).toBeGreaterThanOrEqual(400);
   });
 
+  it('previews a locked invite as emailLocked and keeps it from another account', async () => {
+    const owner = await signUp('lock');
+    const family = (await call('POST', '/families', { token: owner.token, body: { name: 'L' } }))
+      .body.family;
+    const invite = (
+      await call('POST', `/families/${family.id}/invites`, {
+        token: owner.token,
+        body: { email: 'kid@example.com' },
+      })
+    ).body.invite;
+
+    const preview = await fn('GET', `/invites/${invite.code}`);
+    expect(preview.body.emailLocked).toBe(true);
+    expect(JSON.stringify(preview.body)).not.toContain('kid@example.com');
+    const other = await signUp('other');
+    const wrong = await fn('POST', `/invites/${invite.code}`, other.token);
+    expect(wrong).toMatchObject({ status: 403, body: { code: 'invite-email' } });
+    expect((await fn('GET', `/invites/${invite.code}`)).status).toBe(200);
+  });
+
   it('refuses an unknown code', async () => {
     const res = await fn('GET', '/invites/NOSUCHCODE');
     expect(res.status).toBe(404);

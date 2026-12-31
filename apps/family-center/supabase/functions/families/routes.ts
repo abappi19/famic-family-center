@@ -1,6 +1,7 @@
 import {
   acceptRelationshipBody,
   createFamilyBody,
+  createInviteBody,
   relationshipPairBody,
   setRelationshipBody,
   transferOwnerBody,
@@ -140,9 +141,10 @@ export const routes = [
     method: 'POST',
     path: '/families/:id/invites',
     auth: true,
-    handle: async ({ auth, params }) => {
+    body: createInviteBody,
+    handle: async ({ auth, params, body }) => {
       await requireMember(params.id!, auth.user.id, 'admin');
-      return { invite: await createInvite(params.id!, auth.user.id) };
+      return { invite: await createInvite(params.id!, auth.user.id, body?.email) };
     },
   }),
   route({

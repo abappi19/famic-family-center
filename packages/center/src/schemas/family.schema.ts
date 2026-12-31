@@ -64,3 +64,9 @@ export const acceptRelationshipBody = t.Object({
 });
 
 export const relationshipPairBody = t.Object(pair);
+
+/** No body for a plain invite; `email` locks it to the Google account with that email. */
+export const createInviteBody = t.Union([
+  t.Object({ email: t.Optional(t.String({ format: 'email', maxLength: 254 })) }),
+  t.Undefined(),
+]);

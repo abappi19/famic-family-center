@@ -1,11 +1,16 @@
 import {
   assertNoOtherFamily,
   getFamily,
+  joinActive,
   memberCount,
   requestToJoin,
 } from '@famic/center/services/family.service';
 import { announceMemberEvent } from '@famic/center/services/family-events.service';
-import { consumeInvite, findLiveInvite } from '@famic/center/services/invite.service';
+import {
+  assertInviteEmail,
+  consumeInvite,
+  findLiveInvite,
+} from '@famic/center/services/invite.service';
 import {
   previewOwnerInvite,
   redeemOwnerInvite,
@@ -28,6 +33,8 @@ export const routes = [
       return {
         family: { id: family.id, name: family.name, memberCount: await memberCount(family.id) },
         expiresAt: invite.expiresAt,
+        // Only that it is locked: the address stays with the admin who picked it.
+        ...(invite.email ? { emailLocked: true } : {}),
       };
     },
   }),
@@ -44,9 +51,17 @@ export const routes = [
           waitUntil(announceMemberEvent(owner.familyId, 'requested', auth.user.id, auth.user.id));
         return owner;
       }
-      // Checked before the invite is used up, so someone already in a family doesn't burn it.
-      await assertNoOtherFamily(auth.user.id, (await findLiveInvite(code)).familyId);
+      // Checked before the invite is used up, so someone already in a family, or with another
+      // Google account than a locked invite names, doesn't burn it.
+      const live = await findLiveInvite(code);
+      assertInviteEmail(live, auth.user.email);
+      await assertNoOtherFamily(auth.user.id, live.familyId);
       const invite = await consumeInvite(code);
+      if (invite.email) {
+        await joinActive(invite.familyId, auth.user.id);
+        waitUntil(announceMemberEvent(invite.familyId, 'joined', auth.user.id, auth.user.id));
+        return { familyId: invite.familyId, status: 'active' };
+      }
       await requestToJoin(invite.familyId, auth.user.id);
       waitUntil(announceMemberEvent(invite.familyId, 'requested', auth.user.id, auth.user.id));
       return { familyId: invite.familyId, status: 'pending' };

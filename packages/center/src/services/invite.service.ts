@@ -14,13 +14,15 @@ export function newInviteCode(): string {
   return Array.from({ length: CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 }
 
-export async function createInvite(familyId: string, createdBy: string) {
+/** `email` locks the invite to the Google account with that email. */
+export async function createInvite(familyId: string, createdBy: string, email?: string) {
   const [invite] = await db
     .insert(familyInvites)
     .values({
       code: newInviteCode(),
       familyId,
       createdBy,
+      email: email?.trim().toLowerCase(),
       expiresAt: new Date(Date.now() + INVITE_TTL_MS),
     })
     .returning();
