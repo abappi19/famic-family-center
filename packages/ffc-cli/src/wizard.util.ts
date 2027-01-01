@@ -75,6 +75,8 @@ async function runSteps(steps: Step[], lines: string[]) {
     }
     s.stop(title);
     if (lines.length) log.message(lines.splice(0).join('\n'));
+    await step.after?.();
+    if (lines.length) log.message(lines.splice(0).join('\n'));
   }
 }
 

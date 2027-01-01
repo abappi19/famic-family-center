@@ -13,7 +13,15 @@ import {
 import { ensureLocalSigningKey } from './local-keys.util.ts';
 import { realtimeTrustsKey } from './local-realtime.util.ts';
 import { restartLocalServe } from './local-serve.util.ts';
-import { printOwnerInvite, reserveOwnerInvite, waitForHealth } from './owner-invite.util.ts';
+import {
+  offerClaim,
+  printOwnerInvite,
+  printUnlinked,
+  reserveOwnerInvite,
+  type UnlinkedMember,
+  unlinkedMembers,
+  waitForHealth,
+} from './owner-invite.util.ts';
 import { type Cmd, output, supabase } from './run.util.ts';
 import { SECRETS, SETUP_TOKEN, trustProxy, TURN_HOST, TURN_SECRET } from './secrets.const.ts';
 import { cronCheck, rlsSql, storageSql, vaultSql } from './sql.util.ts';
@@ -40,7 +48,14 @@ export const RETIRED_FUNCTIONS = [
   'v1',
 ];
 
-export type Step = { title: string; cmd?: Cmd; note?: string; run: () => void | Promise<void> };
+export type Step = {
+  title: string;
+  cmd?: Cmd;
+  note?: string;
+  run: () => void | Promise<void>;
+  /** Runs once the step is done and its output shown, so it may ask a question. */
+  after?: () => Promise<void>;
+};
 
 /**
  * Every step of a deploy, in order, for `--dry-run` to print and the deploy to run. Rerunnable:
@@ -286,6 +301,8 @@ export function prepareSteps(c: Context, keyChanged = (_changed: boolean) => {})
 
 /** The last steps of every deploy: the center answers at its public address, then the owner invite. */
 export function inviteStep(c: Context, setupToken: () => string, log = console.log): Step[] {
+  // Members a rerun finds with no Google account, offered a sign-in link once the step is done.
+  let unlinked: UnlinkedMember[] = [];
   return [
     {
       title: `Check the center answers at ${c.centerApi}`,
@@ -299,13 +316,14 @@ export function inviteStep(c: Context, setupToken: () => string, log = console.l
       title: `Reserve the owner invite for "${c.name}" with the setup token, and print its link and QR`,
       note: `POST ${c.centerApi}/admin/api/v1/families`,
       run: async () => {
-        log(`\nCenter URL:   ${c.centerUrl}`);
-        await printOwnerInvite(
-          await reserveOwnerInvite(c.centerApi, setupToken(), c.name),
-          c.centerApi,
-          log,
-        );
+        // The base URL is what people type into Famic, which finds the API under it by itself.
+        log(`\nFamily center address: ${c.apiUrl}`);
+        const invite = await reserveOwnerInvite(c.centerApi, setupToken(), c.name);
+        await printOwnerInvite(invite, c.centerApi, log);
+        if (!invite)
+          printUnlinked((unlinked = await unlinkedMembers(c.centerApi, setupToken())), log);
       },
+      after: () => offerClaim(c.centerApi, setupToken(), unlinked, { log }),
     },
   ];
 }

@@ -72,6 +72,11 @@ export const familyInvites = pgTable('family_invites', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   /** Locked to this Google-verified email (lowercase): only that account can use it, and joins at once. */
   email: varchar({ length: 254 }),
+  /**
+   * A claim code: gives this member, who has no Google account yet, the first Google account that
+   * signs in with it. Made by the deploy CLI for members who joined with a password.
+   */
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
 });
 
 export type Family = typeof families.$inferSelect;

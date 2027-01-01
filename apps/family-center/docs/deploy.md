@@ -41,7 +41,7 @@ The questions ask for the project, the database password and the family's name (
 10. Turns on row level security for every table in `public`.
 11. Creates or removes the attachments bucket.
 12. Lists the `famic-%` cron jobs, as a check.
-13. Waits for `<url>/api/health`, then reserves the owner invite with the setup token (`POST <url>/api/admin/api/v1/families`) and prints its link and QR code. Once the center has a family, this prints a note instead.
+13. Waits for `<url>/api/health`, then reserves the owner invite with the setup token (`POST <url>/api/admin/api/v1/families`) and prints its link and QR code. Once the center has a family, it prints the family link instead, lists the members with no Google account (`POST <url>/api/admin/api/v1/claims`) and offers a sign-in link for one of them.
 
 ## Running it again
 

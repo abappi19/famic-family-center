@@ -1,4 +1,5 @@
 import { joinUrl } from '@famic/shared';
+import { isCancel, select } from '@clack/prompts';
 import QRCode from 'qrcode';
 
 /** Waits until the center's `/health` answers, as a fresh deploy can take a few seconds. */
@@ -53,4 +54,77 @@ export async function printOwnerInvite(
   );
   log(await QRCode.toString(invite.invite.link, { type: 'terminal', small: true }));
   log(invite.invite.link);
+}
+
+export type UnlinkedMember = { id: string; fullName: string; role: string };
+
+/** `POST /admin/api/v1/claims` with the setup token. */
+async function claims(centerApi: string, setupToken: string, userId?: string) {
+  return fetch(`${centerApi}/admin/api/v1/claims`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-famic-admin': '1' },
+    body: JSON.stringify({ setupToken, userId }),
+  });
+}
+
+/**
+ * Members who joined with a password and have no Google account, so they can't sign in. Empty on a
+ * center from before claim codes (404).
+ */
+export async function unlinkedMembers(
+  centerApi: string,
+  setupToken: string,
+): Promise<UnlinkedMember[]> {
+  const res = await claims(centerApi, setupToken);
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Listing members failed: ${res.status} ${await res.text()}`);
+  return ((await res.json()) as { members: UnlinkedMember[] }).members;
+}
+
+export function printUnlinked(members: UnlinkedMember[], log = console.log) {
+  if (!members.length) return;
+  log("\nThese people can't sign in, because their account has no Google account yet:");
+  for (const m of members) log(`  ${m.fullName} (${m.role})`);
+}
+
+/** Picks one member with a prompt, or none. Esc skips: the deploy is done by now. */
+async function askMember(members: UnlinkedMember[]) {
+  const picked = await select({
+    message: 'Make a sign-in link for one of them?',
+    options: [
+      ...members.map((m) => ({ value: m.id, label: m.fullName })),
+      { value: '', label: 'Not now' },
+    ],
+  });
+  return isCancel(picked) ? '' : picked;
+}
+
+/**
+ * After a rerun lists them: makes a claim link for the member picked, a join link whose first
+ * Google sign-in becomes that member's, and prints it with its QR. Asks only in a terminal.
+ */
+export async function offerClaim(
+  centerApi: string,
+  setupToken: string,
+  members: UnlinkedMember[],
+  { ask = askMember, log = console.log, interactive = !!process.stdin.isTTY } = {},
+) {
+  if (!members.length) return;
+  if (!interactive) {
+    log('Run this again in a terminal to make a sign-in link for one of them.');
+    return;
+  }
+  const id = await ask(members);
+  const member = members.find((m) => m.id === id);
+  if (!member) return;
+  const res = await claims(centerApi, setupToken, member.id);
+  // The deploy is done by now: say so and carry on.
+  if (!res.ok) return log(`Couldn't make the sign-in link: ${res.status} ${await res.text()}`);
+  const { invite } = (await res.json()) as { invite: { link: string } };
+  log(`\nSign-in link for ${member.fullName}: open it on their phone and sign in with Google.`);
+  log(
+    `The Google account they use becomes ${member.fullName}'s sign-in, with the same family, role and data. The link works once, for 7 days, so keep it to them.\n`,
+  );
+  log(await QRCode.toString(invite.link, { type: 'terminal', small: true }));
+  log(invite.link);
 }

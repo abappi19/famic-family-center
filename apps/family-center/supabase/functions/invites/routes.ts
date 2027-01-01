@@ -9,6 +9,7 @@ import {
   assertInviteEmail,
   consumeInvite,
   findLiveInvite,
+  redeemClaim,
 } from '@famic/center/services/invite.service';
 import {
   previewOwnerInvite,
@@ -46,6 +47,8 @@ export const routes = [
       // Checked before the invite is used up, so someone already in a family, or with another
       // Google account than a locked invite names, doesn't burn it.
       const live = await findLiveInvite(code);
+      const claimed = await redeemClaim(live, auth.user.id);
+      if (claimed) return claimed;
       assertInviteEmail(live, auth.user.email);
       await assertNoOtherFamily(auth.user.id, live.familyId);
       const invite = await consumeInvite(code);

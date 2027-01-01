@@ -3,6 +3,8 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import { familyInvites } from '../db/schema';
+
+type FamilyInvite = typeof familyInvites.$inferSelect;
 import { status } from '../utils/http-error.util';
 
 // No 0/O, 1/I/L: the code is read aloud and typed by hand.
@@ -14,8 +16,16 @@ export function newInviteCode(): string {
   return Array.from({ length: CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 }
 
-/** `email` locks the invite to the Google account with that email. */
-export async function createInvite(familyId: string, createdBy: string, email?: string) {
+/**
+ * `email` locks the invite to the Google account with that email. `userId` makes it a claim code
+ * for that member (see `claimMember`).
+ */
+export async function createInvite(
+  familyId: string,
+  createdBy: string,
+  email?: string,
+  userId?: string,
+) {
   const [invite] = await db
     .insert(familyInvites)
     .values({
@@ -23,6 +33,7 @@ export async function createInvite(familyId: string, createdBy: string, email?: 
       familyId,
       createdBy,
       email: email?.trim().toLowerCase(),
+      userId,
       expiresAt: new Date(Date.now() + INVITE_TTL_MS),
     })
     .returning();
@@ -34,6 +45,12 @@ export function normaliseCode(code: string) {
   return code.replace(/[\s-]/g, '').toUpperCase();
 }
 
+/** Also a claim code's answer to a Google account that already has its own account here. */
+export const INVITE_EMAIL = {
+  error: 'This invite is for a different Google account.',
+  code: 'invite-email',
+};
+
 /**
  * A locked invite is only for the Google account with its email. Thrown before the invite is used
  * up, as 403 so the invite lockouts don't count it.
@@ -42,11 +59,7 @@ export function assertInviteEmail(
   invite: { email: string | null },
   email: string | null | undefined,
 ) {
-  if (invite.email && invite.email !== email)
-    throw status(403, {
-      error: 'This invite is for a different Google account.',
-      code: 'invite-email',
-    });
+  if (invite.email && invite.email !== email) throw status(403, INVITE_EMAIL);
 }
 
 const INVITE_GONE = {
@@ -105,4 +118,15 @@ export async function consumeInvite(code: string) {
     .returning();
   if (!invite) throw await inviteGone(code);
   return invite;
+}
+
+/**
+ * `POST /invites/:code` for a claim code: sign-in already gave its member the Google account, and
+ * they are in the family, so this only spends it. Null for any other invite.
+ */
+export async function redeemClaim(invite: FamilyInvite, userId: string) {
+  if (!invite.userId) return null;
+  if (invite.userId !== userId) throw status(403, INVITE_EMAIL);
+  await consumeInvite(invite.code);
+  return { familyId: invite.familyId, status: 'active' as const };
 }

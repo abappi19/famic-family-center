@@ -31,6 +31,7 @@ const plain: Ui = {
     for (const s of steps) {
       console.log(`\n> ${s.title}`);
       await s.run();
+      await s.after?.();
     }
   },
 };

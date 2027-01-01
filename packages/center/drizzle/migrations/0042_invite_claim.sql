@@ -1,0 +1,2 @@
+ALTER TABLE "family_invites" ADD COLUMN "user_id" uuid;--> statement-breakpoint
+ALTER TABLE "family_invites" ADD CONSTRAINT "family_invites_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;

@@ -41,3 +41,9 @@ export const settingsPatchBody = t.Partial(
     linkPreviews: t.Boolean(),
   }),
 );
+
+/** `POST /claims`: the deploy CLI lists members with no Google account, or makes a claim code for one. */
+export const memberClaimBody = t.Object({
+  setupToken: t.String({ maxLength: 256 }),
+  userId: t.Optional(t.String({ maxLength: 64 })),
+});

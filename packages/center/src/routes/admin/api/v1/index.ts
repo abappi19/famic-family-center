@@ -5,6 +5,7 @@ import { requireAdmin } from '../../../../services/admin/admin-access.service';
 import type { CenterEndpoints } from '../../../../services/descriptor.service';
 import { auditRoute } from './audit.route';
 import { claimRoute } from './claim.route';
+import { claimsRoute } from './claims.route';
 import { familiesRoute } from './families.route';
 import { healthRoute } from './health.route';
 import { metaRoute } from './meta.route';
@@ -33,6 +34,7 @@ export const adminRoutes = (endpoints: CenterEndpoints) =>
     .use(claimRoute)
     .use(sessionRoute)
     .use(familiesRoute(endpoints))
+    .use(claimsRoute(endpoints))
     .use(adminGuard)
     .use(settingsRoute)
     .use(healthRoute)
