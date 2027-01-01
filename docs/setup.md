@@ -129,7 +129,7 @@ Run the same install line again, on the computer you set it up from. It download
 
 Run the install line again, `curl -fsSL https://famic.axonpack.dev/install.sh | bash`, on the computer that set up the center. It finds your center and prints the family link and a QR code.
 
-On your new phone, sign in to Famic with the same Google account you joined with. Then open the link, or go to Join your family, tap "Enter the address instead" and type the family center address. Famic puts you back in the family as you were, as owner and admin if you were before.
+On your new phone, sign in to Famic with the same Google account you joined with. Then open the link, or go to Join your family, tap "Enter the address instead" and type the family center address the setup printed, like `https://abcd.supabase.co` or `https://family.example.com` (only the base address, Famic finds the rest). Famic puts you back in the family as you were, as owner and admin if you were before.
 
 You don't need an invite to get back in. Anyone new still needs an invite from someone in the family.
 

@@ -316,7 +316,8 @@ export function inviteStep(c: Context, setupToken: () => string, log = console.l
       title: `Reserve the owner invite for "${c.name}" with the setup token, and print its link and QR`,
       note: `POST ${c.centerApi}/admin/api/v1/families`,
       run: async () => {
-        log(`\nCenter URL:   ${c.centerUrl}`);
+        // The base URL is what people type into Famic, which finds the API under it by itself.
+        log(`\nFamily center address: ${c.apiUrl}`);
         const invite = await reserveOwnerInvite(c.centerApi, setupToken(), c.name);
         await printOwnerInvite(invite, c.centerApi, log);
         if (!invite)
