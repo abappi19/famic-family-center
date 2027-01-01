@@ -119,7 +119,7 @@ The last step prints the owner invite as a QR code and a link, like `https://fam
 2. Sign up. The first person to use this invite becomes the family's owner and an admin, so don't share it.
 3. Invite everyone else from inside the app.
 
-If the center already has a family, the setup says so and prints no invite.
+If the center already has a family, the setup prints no invite. It prints the family link and a QR code instead. On a new phone, sign in to Famic with the same Google account, then open that link to reconnect.
 
 ## Update it later
 

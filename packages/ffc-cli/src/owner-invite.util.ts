@@ -1,3 +1,4 @@
+import { joinUrl } from '@famic/shared';
 import QRCode from 'qrcode';
 
 /** Waits until the center's `/health` answers, as a fresh deploy can take a few seconds. */
@@ -13,7 +14,7 @@ export type OwnerInvite = { familyId: string; invite: { code: string; link: stri
 
 /**
  * Reserves the owner invite with the setup token (`POST /admin/api/v1/families`). Null once the
- * center has a family (409): the owner invites people from the app from then on.
+ * center has a family (409): `printOwnerInvite` then prints the family link.
  */
 export async function reserveOwnerInvite(
   centerUrl: string,
@@ -31,9 +32,19 @@ export async function reserveOwnerInvite(
   return (await res.json()) as OwnerInvite;
 }
 
-export async function printOwnerInvite(invite: OwnerInvite | null, log = console.log) {
+export async function printOwnerInvite(
+  invite: OwnerInvite | null,
+  centerApi: string,
+  log = console.log,
+) {
   if (!invite) {
-    log('This center already has a family. Invite people from the Famic app.');
+    const link = joinUrl(centerApi);
+    log('\nThis family center already has a family.');
+    log(
+      'To get back in on a new phone, sign in to Famic with the same Google account, then open this link:\n',
+    );
+    log(await QRCode.toString(link, { type: 'terminal', small: true }));
+    log(link);
     return;
   }
   log('\nOwner invite: scan it with your phone, or open the link on it.');
