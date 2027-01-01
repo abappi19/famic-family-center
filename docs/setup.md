@@ -125,6 +125,14 @@ If the center already has a family, the setup prints no invite. It prints the fa
 
 Run the same install line again, on the computer you set it up from. It downloads a newer release if there is one, finds your center in the list ("Update ...") and updates it. The center's keys stay the same, so every phone stays joined.
 
+## Lost your phone or your links?
+
+Run the install line again, `curl -fsSL https://famic.axonpack.dev/install.sh | bash`, on the computer that set up the center. It finds your center and prints the family link and a QR code.
+
+On your new phone, sign in to Famic with the same Google account you joined with. Then open the link, or go to Join your family, tap "Enter the address instead" and type the family center address. Famic puts you back in the family as you were, as owner and admin if you were before.
+
+You don't need an invite to get back in. Anyone new still needs an invite from someone in the family.
+
 ## Back up the center's folder
 
 The setup keeps the center's secrets in `~/famic-center` (set `FFC_HOME` to use another folder before you run the line). For a Supabase project they are in the file `.hosted-<ref>.env`. For a server they are in the `server` folder.
