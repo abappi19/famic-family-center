@@ -5,7 +5,12 @@ import { assertNoOtherFamily, joinActive, requestToJoin } from '../../services/f
 import { assertFamilyHasRoom } from '../../services/family-capacity.service';
 import { announceMemberEvent } from '../../services/family-events.service';
 import { previewInvite } from '../../services/invite-preview.service';
-import { assertInviteEmail, consumeInvite, findLiveInvite } from '../../services/invite.service';
+import {
+  assertInviteEmail,
+  consumeInvite,
+  findLiveInvite,
+  redeemClaim,
+} from '../../services/invite.service';
 import {
   previewOwnerInvite,
   redeemOwnerInvite,
@@ -31,6 +36,8 @@ const accept = new Elysia().use(authMiddleware).post('/', async ({ user, params 
   // Checked before the invite is used up, so someone already in a family, or with another Google
   // account than a locked invite names, doesn't burn it.
   const live = await findLiveInvite(code);
+  const claimed = await redeemClaim(live, user.id);
+  if (claimed) return claimed;
   assertInviteEmail(live, user.email);
   await assertNoOtherFamily(user.id, live.familyId);
   await assertFamilyHasRoom(live.familyId);

@@ -4,6 +4,7 @@ import {
   adminSessionBody,
   centerFamilyBody,
   claimBody,
+  memberClaimBody,
   settingsPatchBody,
   setupBody,
 } from '@famic/center/schemas/admin.schema';
@@ -20,6 +21,7 @@ import {
   claimCenter,
   createOperatorSession,
 } from '@famic/center/services/admin/operator.service';
+import { claimInvite } from '@famic/center/services/admin/claim-invite.service';
 import { adminFamilyInvite } from '@famic/center/services/admin/owner-invite.service';
 import { loadSettings, updateSettings } from '@famic/center/services/center-settings.service';
 import { runCenterSetup } from '@famic/center/services/center-setup.service';
@@ -34,7 +36,7 @@ type Spec<B extends TSchema | undefined> = {
   /** After `/admin/api/v1`. */
   path: string;
   body?: B;
-  /** No admin needed: meta, setup, claim and session; families checks its own. */
+  /** No admin needed: meta, setup, claim and session; families and claims check their own. */
   open?: boolean;
   handle(ctx: {
     request: Request;
@@ -126,6 +128,17 @@ export const adminRoutes = (endpoints: CenterEndpoints) => [
         endpoints.api,
       );
       await audit('family.invite', reply.familyId);
+      return reply;
+    },
+  }),
+  admin({
+    method: 'POST',
+    path: '/claims',
+    open: true,
+    body: memberClaimBody,
+    handle: async ({ body }) => {
+      const reply = await claimInvite(body, endpoints.api);
+      if (body.userId) await audit('member.claim', body.userId);
       return reply;
     },
   }),

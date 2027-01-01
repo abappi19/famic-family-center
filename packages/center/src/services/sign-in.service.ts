@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import { devices, users } from '../db/schema';
@@ -9,7 +9,7 @@ import { deleteDevices } from './device.service';
 import { findOwnerInvite } from './admin/redeem-owner-invite.service';
 import { loadSettings } from './center-settings.service';
 import { verifyGoogleToken } from './google-token.service';
-import { assertInviteEmail, findLiveInvite } from './invite.service';
+import { assertInviteEmail, findLiveInvite, INVITE_EMAIL } from './invite.service';
 import { createSession, deleteSession } from './session.service';
 
 /** Username and password sign-in is gone: a member joins with Google. The app shows the `error`. */
@@ -39,6 +39,50 @@ const consent = (input: { adult?: boolean; policyVersion?: string }) => ({
     : {}),
 });
 
+type VerifiedGoogle = Awaited<ReturnType<typeof verifyGoogleToken>>;
+
+/**
+ * A claim code (`family_invites.user_id`) gives its member, who joined with a password, this Google
+ * account. Only while the member has none, so a member who signs in with Google is never moved, and
+ * the update itself is the claim. Null when `code` is no live claim code. The code is spent by
+ * `POST /invites/:code`, which the app calls next.
+ */
+async function claimMember(
+  code: string,
+  google: VerifiedGoogle,
+  foundId: string | undefined,
+  input: GoogleSignInInput,
+) {
+  const live = await findLiveInvite(code).catch(() => null);
+  if (!live?.userId) return null;
+  // This Google account already has its own account here: it can't take over another one.
+  if (foundId) {
+    if (foundId !== live.userId) throw status(403, INVITE_EMAIL);
+    return null;
+  }
+  const [claimed] = await db
+    .update(users)
+    .set({
+      googleSub: google.sub,
+      email: google.email,
+      emailVerifiedAt: new Date(),
+      ...consent(input),
+    })
+    .where(and(eq(users.id, live.userId), isNull(users.googleSub)))
+    .returning()
+    // The email is on another account here: the unique index refuses it.
+    .catch(() => {
+      throw status(409, EMAIL_TAKEN);
+    });
+  if (!claimed)
+    throw status(409, {
+      error: 'This account already signs in with Google. Sign in with that account.',
+    });
+  return claimed;
+}
+
+const EMAIL_TAKEN = { error: 'That Google account’s email is on another account here' };
+
 export type GoogleSignInInput = {
   idToken: string;
   adult?: boolean;
@@ -61,7 +105,9 @@ export async function signInWithGoogle(input: GoogleSignInInput) {
       .limit(1)
       .then(([row]) => row);
   const found = await bySub();
-  if (found) return { token: await createSession(found.id), user: toPublicUser(found) };
+  const claimed = input.invite ? await claimMember(input.invite, google, found?.id, input) : null;
+  const member = found ?? claimed;
+  if (member) return { token: await createSession(member.id), user: toPublicUser(member) };
 
   await assertMaySignUp(input.invite, google.email);
   const [created] = await db
@@ -78,7 +124,7 @@ export async function signInWithGoogle(input: GoogleSignInInput) {
     .returning();
   // Lost a race with this account's own first sign-in, or the email is on another account here.
   const user = created ?? (await bySub());
-  if (!user) throw status(409, { error: 'That Google account’s email is on another account here' });
+  if (!user) throw status(409, EMAIL_TAKEN);
   return { token: await createSession(user.id), user: toPublicUser(user) };
 }
 
