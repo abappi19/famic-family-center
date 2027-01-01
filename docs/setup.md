@@ -133,6 +133,12 @@ On your new phone, sign in to Famic with the same Google account you joined with
 
 You don't need an invite to get back in. Anyone new still needs an invite from someone in the family.
 
+### Can't sign in because your account has no Google account
+
+If you joined with a username and password before Famic moved to Google sign-in, your account has no Google account, so you can't sign in. Run the install line again on the computer that set up the center. It lists everyone in this state and asks whether to make a sign-in link for one of them. Open that link on your phone and sign in with Google. The Google account you use becomes your sign-in, and you keep your family, your role and your data. The link works once and ends after 7 days.
+
+Children's profiles never show in that list, since children don't sign in with Google. If you already made a second, empty account with your Google account, delete it first (Settings, Account, Delete account), then use the link.
+
 ## Back up the center's folder
 
 The setup keeps the center's secrets in `~/famic-center` (set `FFC_HOME` to use another folder before you run the line). For a Supabase project they are in the file `.hosted-<ref>.env`. For a server they are in the `server` folder.
