@@ -300,7 +300,11 @@ export function inviteStep(c: Context, setupToken: () => string, log = console.l
       note: `POST ${c.centerApi}/admin/api/v1/families`,
       run: async () => {
         log(`\nCenter URL:   ${c.centerUrl}`);
-        await printOwnerInvite(await reserveOwnerInvite(c.centerApi, setupToken(), c.name), log);
+        await printOwnerInvite(
+          await reserveOwnerInvite(c.centerApi, setupToken(), c.name),
+          c.centerApi,
+          log,
+        );
       },
     },
   ];

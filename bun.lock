@@ -11,7 +11,7 @@
     },
     "apps/center-lite": {
       "name": "@famic/center-lite",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@famic/center": "workspace:*",
         "drizzle-orm": "^0.45.2",
@@ -75,9 +75,10 @@
     },
     "packages/ffc-cli": {
       "name": "ffc-cli",
-      "version": "0.2.0",
+      "version": "0.4.1",
       "dependencies": {
         "@clack/prompts": "^1.9.1",
+        "@famic/shared": "workspace:*",
         "qrcode": "^1.5.4",
       },
       "devDependencies": {

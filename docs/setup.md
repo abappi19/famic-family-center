@@ -119,11 +119,19 @@ The last step prints the owner invite as a QR code and a link, like `https://fam
 2. Sign up. The first person to use this invite becomes the family's owner and an admin, so don't share it.
 3. Invite everyone else from inside the app.
 
-If the center already has a family, the setup says so and prints no invite.
+If the center already has a family, the setup prints no invite. It prints the family link and a QR code instead. On a new phone, sign in to Famic with the same Google account, then open that link to reconnect.
 
 ## Update it later
 
 Run the same install line again, on the computer you set it up from. It downloads a newer release if there is one, finds your center in the list ("Update ...") and updates it. The center's keys stay the same, so every phone stays joined.
+
+## Lost your phone or your links?
+
+Run the install line again, `curl -fsSL https://famic.axonpack.dev/install.sh | bash`, on the computer that set up the center. It finds your center and prints the family link and a QR code.
+
+On your new phone, sign in to Famic with the same Google account you joined with. Then open the link, or go to Join your family, tap "Enter the address instead" and type the family center address. Famic puts you back in the family as you were, as owner and admin if you were before.
+
+You don't need an invite to get back in. Anyone new still needs an invite from someone in the family.
 
 ## Back up the center's folder
 
